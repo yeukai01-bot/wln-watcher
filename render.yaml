@@ -17,7 +17,7 @@ envVarGroups:
       - key: APPROVALS_KEY
         generateValue: true    # used by the Claude publishing task to read approvals
       - key: ANTHROPIC_MODEL
-        value: claude-sonnet-4-5
+        value: claude-sonnet-5-5   # claude-sonnet-4-5 was retired 30 Nov 2026
       - key: SENDSPARK_API_KEY
         sync: false            # paste in Render: Sendspark, Settings, API Credentials (personal videos)
       - key: SENDSPARK_API_SECRET
