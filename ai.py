@@ -28,6 +28,15 @@ def _ask(system: str, user: str, max_tokens: int = 8000) -> str:
         system=system,
         messages=[{"role": "user", "content": user}],
     )
+    # Newer models write longer; if the reply was cut off at the limit, retry once
+    # with three times the room (capped below the SDK's non-streaming ceiling).
+    if getattr(msg, "stop_reason", None) == "max_tokens" and max_tokens < 21000:
+        msg = client().messages.create(
+            model=MODEL,
+            max_tokens=min(max_tokens * 3, 21000),
+            system=system,
+            messages=[{"role": "user", "content": user}],
+        )
     return "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
 
 
