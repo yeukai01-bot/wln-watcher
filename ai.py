@@ -8,7 +8,7 @@ from pathlib import Path
 
 import anthropic
 
-MODEL = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-4-5")
+MODEL = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5")
 BRIEF = (Path(__file__).parent / "voice_brief.md").read_text()
 
 _client = None
