@@ -25,6 +25,17 @@ def main() -> int:
         except Exception:
             pass
         return 1
+    try:
+        import radar_auto
+
+        print("[radar autopilot]", radar_auto.tick(store, telegram.send_message))
+    except Exception as exc:
+        print("radar autopilot failed:", type(exc).__name__, exc)
+        try:
+            telegram.send_message(f"Radar autopilot hit a problem and sent nothing: {type(exc).__name__}: {str(exc)[:200]}")
+        except Exception:
+            pass
+        return 1
     return 0
 
 

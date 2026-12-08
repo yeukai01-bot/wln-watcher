@@ -583,8 +583,8 @@ def run(store, telegram) -> None:
         f"Report radar, {datetime.now().strftime('%d %B')}: {len(made)} services with a new Inadequate or Requires improvement report, "
         "each with a free Report Review written from their published report.\n\n"
         "Order: supported living first, then single site services, then services where Well-led is below Good.\n\n"
-        "Each draft follows below. Read the review (link under each), then tap 'Open email': it opens in Gmail, already addressed and written. Press Send. "
-        "Then reply e.g. 'sent P1 P3' so I keep track. "
+        "Each draft follows below. Emails now go out on their own (autopilot, see the end of this message); "
+        "you only step in when someone wants a call. "
         "Services without a company number or published email are marked 'call or write', because the law on "
         "unsolicited emails is stricter for sole traders and partnerships."
         + (f"\n\nEmail finder (Clearout): searched {co_stats['tried']}, found {co_stats['found']}; "
@@ -595,6 +595,7 @@ def run(store, telegram) -> None:
             + (f" Last Sendspark error: {sendspark.LAST_ERROR[0]}" if sendspark.LAST_ERROR[0] else ""))
            if sendspark.enabled() else "\n\nPersonal videos are off until the Sendspark settings are added in Render.")
         + (f"\n\nsam.ai import file for today (Leads, folder CQC Report Radar): {csv_link}" if csv_link else "")
+        + _autopilot_note(made)
     )
     if sb_msg:
         telegram.send_message(sb_msg)
@@ -616,6 +617,16 @@ def run(store, telegram) -> None:
             telegram.send_message(li_msg)
     except Exception as exc:
         print("linkedin radar step failed:", exc)
+
+
+def _autopilot_note(made: list) -> str:
+    try:
+        import radar_auto
+
+        return radar_auto.morning_note(made)
+    except Exception as exc:
+        print("autopilot note failed:", exc)
+        return ""
 
 
 def _extras(p: dict) -> str:
