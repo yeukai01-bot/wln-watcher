@@ -56,7 +56,7 @@ HELP = (
     "they go at 10:30. hold F2 keeps one back today; fu stop F2 ends that series; fu preview F1 shows the email; "
     "fu shows the status; fu check works out today's list now; fu pause / fu resume. A reply, bounce or remove stops them.\n"
     "review <CQC link> writes a free Report Review, email and video for any service, e.g. review https://www.cqc.org.uk/location/1-123456789\n\n"
-    "Radar autopilot: radar auto (status), radar auto on/off (first emails from your Gmail at 10:30 on weekdays), "
+    "Radar autopilot: radar auto (status), radar auto on/off (first emails from your Gmail at 9:00 on weekdays), "
     "hold P2 / unhold P2 (keep one of today's back), letters auto on/off (post every waiting letter at 11:00, within the cap).\n\n"
     "Printed letters (Stannp, sent with the radar list each morning):\n"
     "letters shows the letters waiting, each with a link to the exact PDF.\n"

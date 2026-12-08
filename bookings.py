@@ -237,8 +237,8 @@ def message(event: str, b: dict, old: dict | None = None) -> str:
         prep = ("\n\nBefore the call: open their latest CQC report and find the finding they are most worried about."
                 if _is_cqc_call(b) else "")
         src = "SAM.AI" if str(b.get("id", "")).startswith("sam-") else "Trafft"
-        stop = ("\n\nIf they are on a SAM.AI follow-up plan, stop it now so they are not chased: "
-                "open their lead in SAM.AI, then Follow-up.")
+        stop = ("\n\nTheir radar follow-up emails stop automatically. The call brief, with every email you have "
+                "exchanged, follows in a few minutes as a Google Doc.")
         return f"New booking ({src})\n\n" + _details(b) + prep + stop + f"\nAll bookings: {_admin(b)}"
     if event == "canceled":
         return "Cancelled\n\n" + _details(b) + "\n\nThat slot is free again."
@@ -272,7 +272,7 @@ def handle(store, event: str, payload: dict, send) -> dict:
     if event != "reminder" or not old:
         save(store, {**(old or {}), **b})
     send(message(event, b, old))
-    if event == "booked" and _is_cqc_call(b) and re.search(r"enrol", b.get("service") or "", re.I):
+    if event == "booked" and _is_cqc_call(b):
         import call_brief
         import telegram_io
 

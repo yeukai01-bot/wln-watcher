@@ -3,7 +3,7 @@
 Added 8 Dec 2026 at Yeukai's request ("I only want to come in when I have to make a phone call").
 
 First emails (on by default):
-  * Each weekday from 10:30 UK, the wln-followups-send cron job sends every radar first email that is
+  * Each weekday from 09:00 UK, the wln-followups-send cron job sends every radar first email that is
     still waiting by hand: radar leads from the last RECENT_DAYS days that may be emailed (company number +
     email found), are not queued in SalesBlink, not a one-off review, not held, not suppressed, and not
     already in Gmail Sent. Same text the bot drafted (the free Report Review email), from Yeukai's Gmail.
@@ -37,7 +37,7 @@ from zoneinfo import ZoneInfo
 UK = ZoneInfo("Europe/London")
 FLAGS = "wln:radar_auto"
 DONE = "wln:radar_auto_done"   # {"emails": "YYYY-MM-DD", "letters": "YYYY-MM-DD"}
-SEND_AT = (10, 30)
+SEND_AT = (9, 0)   # the first run of the wln-followups-send cron (09:00 UK)
 LETTERS_AT = (11, 0)
 RECENT_DAYS = int(os.getenv("RADAR_AUTO_DAYS", "3"))
 DAILY_CAP = int(os.getenv("RADAR_AUTO_CAP", "15"))
@@ -108,7 +108,7 @@ def morning_note(made: list[dict]) -> str:
     go = [p["code"] for p in made if p.get("can_email") and not p.get("sb_queued_at")]
     if not go:
         return ""
-    return (f"\n\nAutopilot: {', '.join(go)} go out by email automatically from your Gmail at 10:30 today, "
+    return (f"\n\nAutopilot: {', '.join(go)} go out by email automatically from your Gmail at 9:00 this morning, "
             "then the follow-ups run on their own. Reply 'hold P2' to keep one back, or 'radar auto off' to stop.")
 
 
@@ -128,6 +128,36 @@ def _send(p: dict) -> str:
     return msg["Message-ID"]
 
 
+SAM_FOLDER = os.getenv("SAM_RADAR_FOLDER", "3008")   # "CQC Report Radar"
+SAM_STAGE = os.getenv("SAM_EMAILED_STAGE", "1683")   # "Emailed"
+
+
+def log_to_sam(p: dict) -> str:
+    """Add the lead to sam.ai (folder CQC Report Radar, stage Emailed). Returns "" when logged, or the reason not."""
+    import requests
+
+    token = os.getenv("SAM_API_TOKEN", "").strip()
+    if not token:
+        return "no SAM_API_TOKEN"
+    name = (p.get("registered_manager") or "").split()
+    body = {
+        "first_name": name[0] if name else "Registered", "last_name": " ".join(name[1:]) if len(name) > 1 else "Manager",
+        "full_name": p.get("registered_manager") or "", "email": p["email"], "phone": p.get("phone") or "",
+        "company_name": p.get("location_name") or p.get("provider_name") or "", "website": p.get("website") or "",
+        "folder_id": int(SAM_FOLDER), "stage_id": int(SAM_STAGE), "source": "CQC Report Radar",
+        "notes": f"CQC report: https://www.cqc.org.uk/location/{p.get('location_id', '')}. Radar email sent automatically "
+                 f"{datetime.now(UK):%d %b %Y}. Provider: {p.get('provider_name') or ''}",
+    }
+    try:
+        res = requests.post("https://go.sam.ai/api/v1/crm/leads", json=body, timeout=40,
+                            headers={"Authorization": f"Bearer {token}", "Accept": "application/json"})
+        if res.status_code in (200, 201):
+            return ""
+        return f"HTTP {res.status_code}: {res.text[:120]}"
+    except Exception as exc:
+        return type(exc).__name__
+
+
 def _already_sent(m, addr: str, since: date) -> bool:
     import followups
 
@@ -144,7 +174,7 @@ def send_emails(store, send, today: date, sender=None, imap_factory=None) -> str
     if not todo:
         return "no radar emails waiting"
     sender = sender or _send
-    sent, skipped = [], []
+    sent, skipped, sam_fail = [], [], []
     m = (imap_factory or followups._imap)()
     try:
         for p in todo:
@@ -159,7 +189,11 @@ def send_emails(store, send, today: date, sender=None, imap_factory=None) -> str
                 skipped.append(f"{p.get('code', '')} {p.get('location_name', '')} ({type(exc).__name__})")
                 continue
             p["auto_sent_at"], p["status"] = int(time.time()), "sent"
+            why = log_to_sam(p)
+            p["sam_logged"] = not why
             store.put_prospect(p)
+            if why:
+                sam_fail.append(why)
             sent.append(f"{p.get('location_name', '')} ({p['email']})")
             time.sleep(20)
     finally:
@@ -169,7 +203,10 @@ def send_emails(store, send, today: date, sender=None, imap_factory=None) -> str
             pass
     send(("Radar autopilot sent from your Gmail:\n" + "\n".join(sent) if sent else "Radar autopilot: nothing sent.")
          + ("\n\nNot sent: " + "; ".join(skipped) if skipped else "")
-         + ("\n\nFollow-ups now run on their own. Replies come to your inbox (Grok drafts the answer)." if sent else ""))
+         + (f"\n\nLogged in sam.ai (CQC Report Radar, Emailed): {len(sent) - len(sam_fail)} of {len(sent)}"
+            + (f". Not logged: {sam_fail[0]}" if sam_fail else "") if sent else "")
+         + ("\n\nFollow-ups run on their own; Grok answers replies and sends the booking link. "
+            "You hear from me when someone books." if sent else ""))
     return f"sent {len(sent)}"
 
 
@@ -214,14 +251,14 @@ def handle(text: str, store) -> str | None:
         today = datetime.now(UK).date()
         waiting = due(store, today)
         return (f"Radar autopilot. First emails: {'ON' if f['emails'] else 'OFF'}. Printed letters: {'ON' if f['letters'] else 'OFF'}.\n"
-                + (("Waiting to go at 10:30: " + ", ".join(f"{p.get('code')} {p.get('location_name')}" for p in waiting))
+                + (("Waiting to go at 9:00: " + ", ".join(f"{p.get('code')} {p.get('location_name')}" for p in waiting))
                    if waiting else "Nothing waiting to go."))
     m = re.match(r"^(radar|letters) auto (on|off)$", t)
     if m:
         name = "emails" if m.group(1) == "radar" else "letters"
         set_flag(store, name, m.group(2) == "on")
         if name == "emails":
-            return f"Radar first emails are now {'ON: they go from your Gmail at 10:30 on weekdays' if m.group(2) == 'on' else 'OFF: nothing goes until you turn them back on'}."
+            return f"Radar first emails are now {'ON: they go from your Gmail at 9:00 on weekdays' if m.group(2) == 'on' else 'OFF: nothing goes until you turn them back on'}."
         return (f"Printed letters are now {'ON: each weekday at 11:00 every letter waiting is posted, within your monthly cap' if m.group(2) == 'on' else 'OFF: letters only go when you reply post all'}.")
     m = re.match(r"^(hold|unhold)\s+((?:p\d+[\s,]*)+)$", t)
     if m:

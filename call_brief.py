@@ -9,6 +9,7 @@ It arrives on Telegram as a message and a printable .md file. Telegram command: 
 """
 from __future__ import annotations
 
+import os
 import re
 import threading
 from urllib.parse import quote, urlencode
@@ -131,6 +132,8 @@ def build(b: dict) -> tuple[dict, str, dict]:
         + f"\n\nCQC LOCATION ({how or 'not found'})\n"
         + "\n".join(f"{k}: {v}" for k, v in prof.items() if v not in (None, "", []))
         + f"\n\nREPORT TEXT:\n{text or '(the report could not be read)'}"
+        + (f"\n\nEMAILS BETWEEN YEUKAI AND THEM SO FAR (use these: open the call from where the conversation left off):\n"
+           f"{b['conversation'][:12000]}" if b.get("conversation") else "")
     )
     brief = ai._json(ai._ask(BRIEF_SYSTEM, user, max_tokens=3000))
     return prof, how, brief
@@ -175,14 +178,106 @@ def short(br: dict) -> str:
     return (f"Open with: {br.get('open_with', '')}\nOffer: {rec}, {price}\nCheckout: {link}")
 
 
+def conversation(addr: str, limit: int = 12) -> str:
+    """Every email to and from this address in Gmail (oldest first), quoted replies trimmed."""
+    import email as _email
+    import email.header
+    from email.utils import parsedate_to_datetime
+
+    import followups
+
+    if not addr or not os.getenv("GMAIL_APP_PASSWORD"):
+        return ""
+    m = followups._imap()
+    try:
+        nums = followups._search(m, f"from:{addr} OR to:{addr}")[-limit:]
+        out = []
+        for n in nums:
+            typ, data = m.fetch(n, "(RFC822)")
+            msg = _email.message_from_bytes(data[0][1])
+            body = ""
+            for part in msg.walk() if msg.is_multipart() else [msg]:
+                if part.get_content_type() == "text/plain" and not part.get_filename():
+                    body = part.get_payload(decode=True).decode(part.get_content_charset() or "utf-8", "replace")
+                    break
+            keep = []
+            for line in body.splitlines():
+                if line.startswith(">") or re.match(r"^On .+wrote:$", line.strip()):
+                    break
+                keep.append(line)
+            body = re.sub(r"\n{3,}", "\n\n", "\n".join(keep)).strip()[:2500]
+            frm = str(_email.header.make_header(_email.header.decode_header(msg.get("From", ""))))
+            subj = str(_email.header.make_header(_email.header.decode_header(msg.get("Subject", ""))))
+            try:
+                when = parsedate_to_datetime(msg.get("Date")).strftime("%d %b %Y %H:%M")
+            except Exception:
+                when = msg.get("Date", "")
+            who = "Yeukai" if any(o in frm.lower() for o in ("kajidoricollective", "yeukai")) else frm
+            out.append(f"--- {when} | {who} | {subj}\n{body}")
+        return "\n\n".join(out)
+    finally:
+        try:
+            m.logout()
+        except Exception:
+            pass
+
+
+def radar_match(store, addr: str) -> dict | None:
+    addr = (addr or "").lower()
+    for p in store.prospects() if addr else []:
+        if (p.get("email") or "").lower() == addr:
+            return p
+    return None
+
+
+def to_google_doc(title: str, text: str) -> str:
+    """Create the brief as a Google Doc in Yeukai's Drive (and email him the link) through his Apps Script web app.
+    DOCS_HOOK_URL and DOCS_HOOK_KEY in Render. Returns the Doc link, or "" if not set up or it failed."""
+    import requests
+
+    url = os.getenv("DOCS_HOOK_URL", "").strip()
+    if not url:
+        return ""
+    try:
+        r = requests.post(url, json={"key": os.getenv("DOCS_HOOK_KEY", ""), "title": title, "text": text}, timeout=60)
+        return (r.json() or {}).get("url", "")
+    except Exception as exc:
+        print("google doc not made:", type(exc).__name__, exc)
+        return ""
+
+
 def run(b: dict, store, telegram) -> None:
     """Build and send the brief; keep it on the booking so the reminder can repeat the key lines."""
     import bookings
 
     try:
+        lead = radar_match(store, b.get("email", ""))
+        if lead and lead.get("location_id") and not _loc_id(" ".join(v for _l, v in b.get("answers") or [])):
+            b = {**b, "answers": list(b.get("answers") or []) + [("CQC report link", f"https://www.cqc.org.uk/location/{lead['location_id']}")]}
+        try:
+            convo = conversation(b.get("email", ""))
+        except Exception as exc:
+            convo = ""
+            print("conversation not read:", exc)
+        b = {**b, "conversation": convo}
+        if b.get("email"):
+            try:
+                import followups
+
+                s = followups.states(store).get(b["email"].lower())
+                if s and not s.get("stopped"):
+                    s["stopped"] = "booked a call"
+                    followups.put_state(store, s)
+            except Exception as exc:
+                print("follow-ups not stopped:", exc)
         prof, how, br = build(b)
         b = {**b, "when": bookings.when(b)}
         text = render(b, prof, how, br)
+        if convo:
+            text += "\n\nTHE CONVERSATION SO FAR (from your Gmail)\n\n" + convo
+        doc = to_google_doc(f"Call brief: {b.get('name') or 'booking'}, {prof.get('location_name')}, {b.get('when', '')}", text)
+        if doc:
+            text = f"Google Doc: {doc}\n\n" + text
         saved = bookings.get(store, b["id"]) or b
         saved["brief_short"] = short(br)
         bookings.save(store, saved)
