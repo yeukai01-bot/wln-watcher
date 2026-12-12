@@ -7,9 +7,14 @@ How it works (no extra tools, no extra cost):
   3. Once an application has been submitted for 24 hours, Claude reads the answers and checks the
      topic is UK health and social care (CQC, Ofsted-regulated children's services, NHS, care
      workforce and so on).
-  4. On topic: every item is approved in Clustdoc, a "Book your Expert Session" box with both
-     Vectera links (free, and the Edge Housing charitable gift) is added to the guest's portal, the
-     guest is emailed the same links through Brevo, and Yeukai gets a one-line Telegram note.
+  4. On topic: every item is approved in Clustdoc, a text-only "Book your Expert Session" step is
+     added to the guest's portal (reply with a preferred date and time, no booking link), the guest is
+     emailed the approval through Brevo, the application moves to Stage 3 "Approved, awaiting booking",
+     and Yeukai gets a one-line Telegram note.
+     12 Dec 2026 (Blocker 1): slot-first booking. No booking links go out on approval. Every new
+     Expert Session runs in EzyStage WEBINAR mode (https://ezystage.com) for 1080p YouTube clips: once
+     Yeukai confirms a date, the guest gets their personal EzyStage webinar joining link by email.
+     Never EzyStage meeting mode, never the EzyStage /book page, never the old recording platform.
   5. Off topic or unsure: nothing is approved. Yeukai gets the topic and the reason on Telegram and
      replies "guest approve 123" or "guest decline 123".
 
@@ -47,25 +52,27 @@ CHASE = "wln:expert_chase"               # hash: application id -> json {"n": nu
 CHASE_DAYS = (3, 7, 10)
 _lock = threading.Lock()
 
-FREE_URL = "https://shor.by/expert-session-free"   # Shorby, tracks clicks; goes to the free Vectera booking page
-GIFT_URL = "https://shor.by/expert-session-gift"   # Shorby, tracks clicks; goes to the Gift a Home booking page
+# 12 Dec 2026: NOT used anywhere in the approval flow any more (slot-first booking, see the module notes).
+# Kept only because the waiting-list "slot freed" email in expert_brief.py still imports them.
+FREE_URL = "https://shor.by/expert-session-free"
+GIFT_URL = "https://shor.by/expert-session-gift"
 
-BOOKING_TEXT = f"""Congratulations, your application has been approved.
+APPROVED_STAGE = os.getenv("EXPERT_APPROVED_STAGE", "3. Approved, awaiting booking")
+
+# Shown on the guest's "Book your Expert Session" portal step. Text only, no link.
+PORTAL_TEXT = ("Your application is approved. Reply to your approval email with your preferred date and time. "
+               "Our usual slot is Thursday at 9:00 AM UK time, or suggest two alternatives. Once Yeukai confirms, "
+               "you will receive your personal EzyStage webinar joining link by email.")
+
+BOOKING_TEXT = """Congratulations, your application has been approved.
 
 Your Expert Session is a relaxed 45-minute recorded conversation with Yeukai Kajidori, shared with registered managers and care leaders across the UK on the Well-Led Network.
 
-Sessions are recorded on Wednesdays at 5pm and on Thursdays at 9am or 5pm (UK time), one guest per slot, first come first served. Choose the option that suits you and pick your slot:
+HOW TO BOOK YOUR SESSION
 
-Option 1, free:
-{FREE_URL}
+Reply to this email with your preferred date and time. Our usual slot is Thursday at 9:00 AM UK time, or suggest two alternatives.
 
-Option 2, Gift a Home (a charitable gift, amount shown on the booking page):
-{GIFT_URL}
-Everything in the free session, and 100% of your gift goes to Edge Housing, an Oxford charity giving homes to people who are homeless. In health and social care we spend our working lives supporting people at their most vulnerable; this is a simple way to carry that care beyond our own services. Contributing guests also receive a promotion pack, the edited recording, a written feature linking to your organisation and, where there's a genuine fit, a warm introduction.
-
-Both options give you the same session and the same welcome. Book as soon as you can, as slots go quickly.
-
-The booking page shows slots up to 90 days ahead. If none of those suits you, or they are all taken, just reply to this email with "waiting list". You'll be added straight away and emailed the moment a slot frees up, first come, first served.
+Once Yeukai confirms, you will receive your personal EzyStage webinar joining link by email.
 
 HOW YOUR SESSION WILL RUN (45 minutes)
 
@@ -87,7 +94,7 @@ Yeukai puts the questions care leaders most often ask on your topic to you.
 6. How people can reach you (about 3 minutes)
 Where people can find you and work with you, including your listing in the Well-Led Business Services Marketplace.
 
-To prepare: think about your one big takeaway and your story from practice. If you plan to share your screen, have it open and ready before we start. The session takes place in Vectera, in your browser, with nothing to install, and the link is in your booking confirmation."""
+To prepare: think about your one big takeaway and your story from practice. If you plan to share your screen, have it open and ready before we start. The session runs on EzyStage in your browser, with nothing to install, using the personal joining link you will receive once your date is confirmed."""
 
 CHECK_SYSTEM = """You screen guest applications for the Well-Led Network Expert Sessions, recorded conversations
 for registered managers and care leaders in UK health and social care.
@@ -312,7 +319,7 @@ def _html(text: str) -> str:
 
 
 def _add_booking_box(app_id: int) -> str:
-    return add_portal_item(app_id, "fileshare", "Book your Expert Session", BOOKING_TEXT)[1]
+    return add_portal_item(app_id, "fileshare", "Book your Expert Session", PORTAL_TEXT)[1]
 
 
 def _tag(app_id: int, name: str) -> None:
@@ -393,11 +400,12 @@ def approve(store, app: dict, items: list[dict] | None = None, note: str = "") -
     steps = [_approve_items(app_id, items), _add_booking_box(app_id)]
     _tag(app_id, "Expert Session - Approved")
     try:  # move the guest along the tracker; harmless if Clustdoc expects a different stage value
-        st = _cd("PATCH", f"/applications/{app_id}", json={"stage": "3. Approved - session booked"})
-        steps.append("stage set to 3. Approved" if st.status_code == 200 else f"stage not changed ({st.status_code})")
+        st = _cd("PATCH", f"/applications/{app_id}", json={"stage": APPROVED_STAGE})
+        steps.append(f"stage set to {APPROVED_STAGE}" if st.status_code == 200
+                     else f"stage not changed ({st.status_code}): check Clustdoc has a stage called '{APPROVED_STAGE}'")
     except Exception:
         pass
-    steps.append(_email(app.get("contact") or {}, "You're approved: book your Well-Led Network Expert Session",
+    steps.append(_email(app.get("contact") or {}, "You're approved: choose a date for your Well-Led Network Expert Session",
                         BOOKING_TEXT))
     steps.append(add_to_list(app.get("contact") or {}))
     if store.r:
@@ -469,25 +477,15 @@ def check(store, send, force: bool = False) -> str:
 # ---------------------------------------------------------------- approved but not booked
 NUDGE_1 = """Just a friendly follow-up: your Well-Led Network Expert Session is approved and your place is ready. It only needs a date.
 
-Book the free session here (Wednesdays at 5pm, or Thursdays at 9am or 5pm, UK time):
-{free}
+Simply reply to this email with your preferred date and time. Our usual slot is Thursday at 9:00 AM UK time, or suggest two alternatives. Once Yeukai confirms, you will receive your personal EzyStage webinar joining link by email.
 
-Or the Gift a Home option, where 100% of your gift goes to Edge Housing:
-{gift}
-
-It takes about two minutes. If none of the slots suit you, just reply "waiting list" and I'll offer you the next one that frees up. If something has come up and now isn't the right time, reply "later" and I'll check back in a few months. No pressure either way."""
+If now isn't the right time, reply "later" and I'll check back in a few months. No pressure either way."""
 
 NUDGE_2 = """I didn't want your Expert Session to slip through the cracks, so this is my last reminder.
 
 Registered managers and care leaders across the UK will watch your session, and it links straight to your listing in the Well-Led Business Services Marketplace, so it keeps working for you long after we record.
 
-Book your slot here:
-{free}
-
-Gift a Home option:
-{gift}
-
-Or simply reply with a Wednesday or Thursday that works for you and I'll book it for you myself."""
+Just reply with your preferred date and time (our usual slot is Thursday at 9:00 AM UK time, or suggest two alternatives) and I'll confirm it and send you your personal EzyStage webinar joining link."""
 
 
 def _approved_at(store, aid: str, done_val: str) -> datetime | None:
@@ -557,8 +555,8 @@ def chase(store, send, force: bool = False) -> list[str]:
             continue
         name, contact = _name(app), app.get("contact") or {}
         if step < 2:
-            text = (NUDGE_1 if step == 0 else NUDGE_2).format(free=FREE_URL, gift=GIFT_URL)
-            subject = ("Your Expert Session: pick your slot" if step == 0
+            text = NUDGE_1 if step == 0 else NUDGE_2
+            subject = ("Your Expert Session: pick your date" if step == 0
                        else "Last reminder: your Well-Led Network Expert Session")
             out = _email(contact, subject, text)
             if out != "emailed":
@@ -618,8 +616,9 @@ def on_guest_reply(store, sender: str, subject: str, body: str, send) -> str:
             return "guest later"
         if not _is_booked(store, aid, app):
             send(f"Expert Session guest replied: {name} ({aid}), not booked yet. Automatic follow-ups paused "
-                 f"while you talk.\nThey said: {said}\n\nIf they name a day, book it for them in Vectera "
-                 f"(the host view shows every slot). Reply 'guest restart {aid}' to resume the reminders.")
+                 f"while you talk.\nThey said: {said}\n\nIf they name a date and time, confirm it, create the session "
+                 f"in EzyStage WEBINAR mode (https://ezystage.com, not meeting mode) and email them their personal "
+                 f"joining link. Reply 'guest restart {aid}' to resume the reminders.")
         return "guest reply"
     return ""
 
