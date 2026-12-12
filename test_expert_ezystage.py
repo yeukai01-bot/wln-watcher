@@ -68,6 +68,8 @@ create = [c for c in ez_calls if c[:2] == ("POST", "/v1/webinars")][0][2]
 assert create["kind"] == "live" and create["quality"] == "1080p" and create["startsLocal"].endswith("-01-07T09:00")
 assert create["timezone"] == "Europe/London" and create["showOnChannel"] is False and create["announceFollowers"] is False
 assert create["title"] == "Expert Session: Lisa Brown (SLPN)", create["title"]
+for h in create["page"]["hosts"]:   # EzyStage 422s without these (live test 12 Dec)
+    assert {"name", "bio", "photo", "userId"} <= set(h) and h["bio"] is not None, h
 assert ("POST", "/v1/webinars/wX/publish", {"notify": False}) in ez_calls
 reg = [c for c in ez_calls if c[1] == "/v1/webinars/wX/registrations"][0][2]
 assert reg["ticketId"] == "tk1" and reg["email"] == "lisa@slpn.co.uk"

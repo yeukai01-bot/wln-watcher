@@ -659,7 +659,12 @@ def schedule_session(store, aid: str, slot_text: str) -> str:
             "title": title[:191], "kind": "live", "quality": "1080p", "latency": "ultra",
             "startsLocal": when.strftime("%Y-%m-%dT%H:%M"), "timezone": "Europe/London",
             "durationMin": SESSION_MIN, "showOnChannel": False, "announceFollowers": False,
-            "page": {"hosts": [{"name": "Yeukai Kajidori"}, {"name": name[:80], "bio": business[:160] or None}]}})
+            # 12 Dec 2026 live test: EzyStage refuses hosts without "bio" and "photo" present (422), so send
+            # every field, in the shape of the hand-made Lisa Brown webinar
+            "page": {"hosts": [
+                {"name": "Yeukai Kajidori", "bio": "", "photo": None,
+                 "userId": os.getenv("EZYSTAGE_HOST_USER_ID", "01a24d7a-7cca-72cc-b09d-2579d4f2ac23")},
+                {"name": name[:80], "bio": business[:160], "photo": None, "userId": None}]}})
         w = w.get("webinar", w)
         wid = w["id"]
         steps.append("webinar created (1080p, live)")
