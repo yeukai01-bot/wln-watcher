@@ -147,3 +147,19 @@ LIST["webinars"] = LIST["webinars"][1:]
 eb.ez_check(st3, send3, datetime(2026, 12, 17, 9, 0, tzinfo=UK))
 assert not st3.r.hexists(eb.BOOKED, "ez:wL")
 print("EZYSTAGE GUEST BRIEF AND REMINDER PASSED")
+
+# ---- a calendar booking at the same time owns the brief (Lisa Brown, 12 Dec 2026: alerted twice)
+st4 = Store(); msgs4 = []
+st4.r.hset(eb.BOOKED, "cal-uid-1", json.dumps({"start": "2026-12-17T10:00:00+00:00", "name": "Lisa Brown",
+                                               "email": "lisa@slpn.co.uk", "app_id": 777}))
+LIST["webinars"] = [{"id": "wL2", "kind": "live", "isTest": False, "endedAt": None,
+                     "startsAt": "2026-12-17T10:00:00.000Z", "title": "Expert Session: Lisa Brown (SLPN)"}]
+out = eb.ez_check(st4, msgs4.append, datetime(2026, 12, 15, 16, 5, tzinfo=UK))
+assert out == ["ez found wL2 (calendar has it)"] and not msgs4, (out, msgs4)
+assert eb.ez_check(st4, msgs4.append, datetime(2026, 12, 17, 7, 5, tzinfo=UK)) == [] and not msgs4
+# an existing ez entry (found before the fix) is handed over to the calendar on the next run
+st5 = Store(); m5 = []
+st5.r.hset(eb.BOOKED, "ez:wL2", json.dumps({"start": "2026-12-17T10:00:00+00:00", "name": "Lisa Brown", "email": ""}))
+st5.r.hset(eb.BOOKED, "cal-uid-1", json.dumps({"start": "2026-12-17T10:00:00+00:00", "name": "Lisa Brown", "email": "x"}))
+assert eb.ez_check(st5, m5.append, datetime(2026, 12, 15, 16, 5, tzinfo=UK)) == ["ez wL2 handed to calendar"] and not m5
+print("NO DOUBLE BRIEF PASSED")

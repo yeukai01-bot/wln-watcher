@@ -134,7 +134,7 @@ def _guest(ev: dict) -> dict:
     answers = cal_watch._answers(desc)
     if not g["name"]:
         g["name"] = next((a["value"] for a in answers if a["label"].lower() in ("name", "full name", "your name")), "")
-    link = re.search(r"https://\S*vectera\S*", desc + " " + (ev.get("location") or ""))
+    link = re.search(r"https://\S*(?:vectera|ezystage)\S*", desc + " " + (ev.get("location") or ""))
     return {"name": g["name"], "email": g["email"], "answers": answers,
             "vectera": link.group(0).rstrip(").,>") if link else (ev.get("location") or "")}
 
@@ -204,7 +204,7 @@ def _send_brief(store, send, uid: str, b: dict, label: str = "") -> None:
                 pass
         b["brief"] = write_brief(b)
     send((label + "\n\n" if label else "") + b["brief"] +
-         (f"\n\nVectera: {b['vectera']}" if b.get("vectera") else ""))
+         (f"\n\nLink: {b['vectera']}" if b.get("vectera") else ""))
     try:
         safe = re.sub(r"[^A-Za-z0-9]+", "-", b.get("name") or "guest").strip("-")
         telegram_io.send_document(f"Guest-Brief-{safe}.md", b["brief"], "Guest Brief to keep")
@@ -285,7 +285,7 @@ def check(store, send, force: bool = False) -> str:
                 send("Expert Session booked\n"
                      f"Guest: {b['name'] or 'name not shown'}{', ' + biz if biz else ''}\n"
                      f"When: {_when(start_iso)}\n"
-                     + (f"Vectera: {b['vectera']}\n" if b.get("vectera") else "")
+                     + (f"Link: {b['vectera']}\n" if b.get("vectera") else "")
                      + (f"Clustdoc: {app['id']}\n" if app else
                         "Clustdoc: no approved application matched this guest's email, so check who they are.\n")
                      + "Your Guest Brief follows on the Tuesday before at 4pm"
@@ -311,7 +311,7 @@ def check(store, send, force: bool = False) -> str:
                 _save(store, uid, b)
                 send(f"Today at {ev['start'].astimezone(UK):%-I:%M%p}".replace("AM", "am").replace("PM", "pm")
                      + f": Expert Session with {b.get('name') or 'your guest'}."
-                     + (f"\nVectera: {b['vectera']}" if b.get("vectera") else "")
+                     + (f"\nLink: {b['vectera']}" if b.get("vectera") else "")
                      + (f"\nAfter recording, reply: recorded {b['app_id']}" if b.get("app_id") else "")
                      + "\nYour Guest Brief is below again.")
                 _send_brief(store, send, uid, b)
@@ -329,6 +329,10 @@ def check(store, send, force: bool = False) -> str:
                 future = es._aware(b["start"]) > now
             except Exception:
                 future = False
+            if future and not b.get("skip") and "ezystage" in str(b.get("vectera") or "").lower():
+                # an EzyStage webinar's calendar copy: the EzyStage watch handles the cancellation, once
+                store.r.hdel(BOOKED, uid)
+                continue
             if future and not b.get("skip"):
                 again = ""
                 if b.get("app_id"):  # they're unbooked again, so the follow-up reminders pick them back up
@@ -402,8 +406,20 @@ def ez_check(store, send, now: datetime | None = None) -> list[str]:
         return []
     now = now or datetime.now(UK)
     webinars, listed = _ez_upcoming(now)   # raises on an API failure, so nothing below runs on a bad read
-    known = {k: v for k, v in _all(store).items() if k.startswith("ez:")}
+    everything = _all(store)
+    known = {k: v for k, v in everything.items() if k.startswith("ez:")}
+    calendar = [v for k, v in everything.items() if not k.startswith("ez:") and not v.get("skip")]
     tracked = store.r.hgetall(es.EZ_WEBINARS)
+
+    def in_calendar(start: datetime) -> bool:
+        """12 Dec 2026: Lisa Brown's webinar was also in the calendar, so she was alerted twice and would have
+        had two briefs. A calendar booking within 10 minutes of the webinar's start owns the brief and reminder."""
+        for c in calendar:
+            cs = es._aware(c.get("start"))
+            if cs and abs((cs - start).total_seconds()) <= 600:
+                return True
+        return False
+
     notes, current = [], set()
     for w in webinars:
         wid, start = w["id"], w["_start"]
@@ -428,7 +444,12 @@ def ez_check(store, send, now: datetime | None = None) -> list[str]:
                 if wid not in tracked:   # hand-made webinar: let the ended/cancelled watch look after it too
                     store.r.hset(es.EZ_WEBINARS, wid, json.dumps({"app_id": aid, "name": b["name"], "email": g["email"],
                                                                  "start": start_iso, "title": w.get("title")}))
+            if in_calendar(start):
+                b["skip"] = "calendar booking at the same time"
             _save(store, uid, b)
+            if b.get("skip"):
+                notes.append(f"ez found {wid} (calendar has it)")
+                continue
             if wid not in tracked:      # 'guest date' already told Yeukai about the ones it made
                 send("Expert Session found in EzyStage\n"
                      f"Guest: {b['name'] or 'name not shown'}{', ' + biz if biz else ''}\n"
@@ -439,6 +460,16 @@ def ez_check(store, send, now: datetime | None = None) -> list[str]:
                      + "Your Guest Brief follows on the Tuesday before at 4pm"
                      + (" (sending it now, as the session is soon)." if _brief_due(start, now) else "."))
             notes.append(f"ez found {wid}")
+        elif b.get("skip"):
+            if b.get("start") != start_iso:
+                b["start"] = start_iso
+                _save(store, uid, b)
+            continue
+        elif in_calendar(start):        # a calendar entry appeared for it after we found it
+            b["skip"] = "calendar booking at the same time"
+            _save(store, uid, b)
+            notes.append(f"ez {wid} handed to calendar")
+            continue
         elif b.get("start") != start_iso:
             send(f"Expert Session moved in EzyStage: {b.get('name') or 'guest'} is now {_when(start_iso)} "
                  f"(was {_when(b['start'])}).")
