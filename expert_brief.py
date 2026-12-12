@@ -348,8 +348,10 @@ def check(store, send, force: bool = False) -> str:
 
 # ---------------------------------------------------------------- waiting list
 WAIT_TEXT = ("Good news: an Expert Session slot has just opened up on {when}.\n\n"
-             "You're on our waiting list, so you're hearing first. Slots go to whoever books first, "
-             "so if it suits you, book it now:\n{free}\n\nOr the Gift a Home option:\n{gift}\n\n"
+             "You're on our waiting list, so you're hearing first. If it suits you, just reply to this email "
+             "to claim it. The slot goes to whoever replies first.\n\n"
+             "Once I confirm your date, I will set up your own EzyStage webinar for that day and email you your "
+             "personal joining link. It opens in your browser, with nothing to download.\n\n"
              "If it doesn't suit, no need to reply. You stay on the list for the next one.")
 
 
@@ -367,7 +369,7 @@ def _offer_waitlist(store, start_iso: str) -> str:
             continue
         app = r.json().get("data") or {}
         out = es._email(app.get("contact") or {}, "A Well-Led Network Expert Session slot has opened",
-                        WAIT_TEXT.format(when=_when(start_iso), free=es.FREE_URL, gift=es.GIFT_URL))
+                        WAIT_TEXT.format(when=_when(start_iso)))
         sent += out == "emailed"
     return f"\nEmailed {sent} of {len(wl)} guest(s) on the waiting list about the free slot."
 

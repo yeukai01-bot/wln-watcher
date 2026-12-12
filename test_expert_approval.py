@@ -1,5 +1,5 @@
 """Offline dry run of an Expert Session approval (12 Dec 2026, Blocker 1): slot-first email, text-only
-portal step with no links, Stage 3 "Approved, awaiting booking", and no second approval for anyone already done."""
+portal step with no links, Stage 3 "3. Approved - awaiting booking", and no second approval for anyone already done."""
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ["CLUSTDOC_API_TOKEN"] = "t"
@@ -39,8 +39,10 @@ print(out, "\n")
 
 # email
 (to, subj, body), = emails
-assert "Reply to this email with your preferred date and time" in body
-assert "Thursday at 9:00 AM UK time" in body and "personal EzyStage webinar joining link" in body
+assert subj == "Your Expert Session with the Well-Led Network", subj
+assert body.startswith("Thank you for applying to join me on the Well-Led Network Expert Sessions.")
+assert "just reply to this email with the date and time that suits you" in body
+assert "Thursday at 9:00 AM UK time" in body and body.rstrip().endswith("Looking forward to it.")
 assert "https://" not in body, "approval email must carry no booking link"
 # portal step
 portal = [c for c in calls if c[1].endswith("/application-items") and c[0] == "POST"][0][2]
@@ -48,7 +50,7 @@ assert portal["title"] == "Book your Expert Session"
 assert "href" not in portal["instructions"] and "http" not in portal["instructions"]
 # stage
 stage = [c for c in calls if c[0] == "PATCH" and c[1] == "/applications/555"][0][2]
-assert stage == {"stage": "3. Approved, awaiting booking"}, stage
+assert stage == {"stage": "3. Approved - awaiting booking"}, stage
 # nothing anywhere mentions the old platform or the banned EzyStage routes
 blob = (body + json.dumps(calls) + out).lower()
 for bad in ("vectera", "shor.by/expert-session", "/meet/", "ezystage.com/well-led-network/book"):
@@ -57,3 +59,35 @@ for bad in ("vectera", "shor.by/expert-session", "/meet/", "ezystage.com/well-le
 assert st.r.hexists(es.DONE, "555")
 print("EMAIL SUBJECT:", subj, "\n\nEMAIL BODY:\n" + body + "\n\nPORTAL STEP:", portal["instructions"])
 print("\nAPPROVAL DRY RUN PASSED")
+
+# ---- EzyStage booking detection stops the chase
+class R2(FakeRedis):
+    def __init__(s): super().__init__(); s.kv = {}
+    def get(s, k): return s.kv.get(k)
+    def set(s, k, v, ex=None, nx=False): s.kv[k] = v; return True
+st2 = Store(); st2.r = R2()
+os.environ["EZYSTAGE_API_KEY"], os.environ["EZYSTAGE_API_BASE"] = "k", "https://ez.example"
+seen = []
+def fake_ez(path, **q):
+    seen.append(path)
+    if path == "/v1/webinars":
+        return {"webinars": [
+            {"id": "w1", "kind": "live", "isTest": False, "title": "Expert Session: Lisa Brown (SLPN)"},
+            {"id": "w2", "kind": "live", "isTest": True, "title": "API Test: Expert Session with Test Guest"},
+            {"id": "w3", "kind": "live", "isTest": False, "title": "Well-Led Network Masterclass"}], "nextCursor": None}
+    return {"registrations": [{"email": "Guest@Care.co.uk", "status": "registered"}]}
+es._ez = fake_ez
+tags = []
+es._tag = lambda aid, name: tags.append((aid, name))
+assert es._is_booked(st2, "701", {"contact": {"email": "guest@care.co.uk"}})            # by registration email
+assert es._is_booked(st2, "702", {"contact": {"firstname": "Lisa", "lastname": "Brown", "email": "x@y.z"}})  # by title
+assert not es._is_booked(st2, "703", {"contact": {"firstname": "Ann", "lastname": "Lee", "email": "ann@lee.co.uk"}})
+assert "/v1/webinars/w2/registrations" not in seen and "/v1/webinars/w3/registrations" not in seen
+assert st2.r.hexists(es.BOOKED_APPS, "701") and (701, "Expert Session - Booked") in tags
+print("EZYSTAGE BOOKING DETECTION PASSED")
+
+# ---- waiting-list email is slot-first
+import expert_brief as eb
+w = eb.WAIT_TEXT.format(when="Thu 7 Jan, 9am")
+assert "reply to this email" in w and "EzyStage" in w and "https://" not in w and "vectera" not in w.lower()
+print("WAITING LIST EMAIL PASSED")

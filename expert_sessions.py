@@ -52,49 +52,49 @@ CHASE = "wln:expert_chase"               # hash: application id -> json {"n": nu
 CHASE_DAYS = (3, 7, 10)
 _lock = threading.Lock()
 
-# 12 Dec 2026: NOT used anywhere in the approval flow any more (slot-first booking, see the module notes).
-# Kept only because the waiting-list "slot freed" email in expert_brief.py still imports them.
-FREE_URL = "https://shor.by/expert-session-free"
-GIFT_URL = "https://shor.by/expert-session-gift"
-
-APPROVED_STAGE = os.getenv("EXPERT_APPROVED_STAGE", "3. Approved, awaiting booking")
+APPROVED_STAGE = os.getenv("EXPERT_APPROVED_STAGE", "3. Approved - awaiting booking")
 
 # Shown on the guest's "Book your Expert Session" portal step. Text only, no link.
 PORTAL_TEXT = ("Your application is approved. Reply to your approval email with your preferred date and time. "
                "Our usual slot is Thursday at 9:00 AM UK time, or suggest two alternatives. Once Yeukai confirms, "
                "you will receive your personal EzyStage webinar joining link by email.")
 
-BOOKING_TEXT = """Congratulations, your application has been approved.
+APPROVAL_SUBJECT = "Your Expert Session with the Well-Led Network"
 
-Your Expert Session is a relaxed 45-minute recorded conversation with Yeukai Kajidori, shared with registered managers and care leaders across the UK on the Well-Led Network.
+# Yeukai's exact wording (12 Dec 2026). _email() adds "Hi <first name>," above and his signature below.
+BOOKING_TEXT = """Thank you for applying to join me on the Well-Led Network Expert Sessions.
 
-HOW TO BOOK YOUR SESSION
+Your application is approved, and I'm really looking forward to our conversation.
 
-Reply to this email with your preferred date and time. Our usual slot is Thursday at 9:00 AM UK time, or suggest two alternatives.
+The only step left is to choose your date.
 
-Once Yeukai confirms, you will receive your personal EzyStage webinar joining link by email.
+We now record every Expert Session on EzyStage in webinar mode, which gives us crisp 1080p video for your episode and the clips we share afterwards.
 
-HOW YOUR SESSION WILL RUN (45 minutes)
+So, instead of a booking link, just reply to this email with the date and time that suits you.
 
-1. Introductions (about 5 minutes)
-Yeukai welcomes you and introduces you to the audience. You share a little about who you are and the work you do.
+Our usual slot is Thursday at 9:00 AM UK time.
 
-2. Your biggest takeaway (about 5 minutes)
-The one thing you most want viewers and listeners to walk away with.
+If that does not suit you, please suggest two other dates and times that would work, and we will find one that fits.
 
-3. A story from practice (about 10 minutes)
-A real example of how this has been applied in a similar care setting, what changed as a result, and how viewers and listeners can apply it in their own situation.
+Once I confirm your date, I will set up your own EzyStage webinar for that day and email you your personal joining link.
 
-4. Your teaching slot (about 15 minutes)
-Your time to showcase your expertise in depth. You are welcome to share your screen to show slides, a tool, an app or a template.
+It opens in your browser, with nothing to download.
 
-5. Questions (about 7 minutes)
-Yeukai puts the questions care leaders most often ask on your topic to you.
+Here's how the session runs:
 
-6. How people can reach you (about 3 minutes)
-Where people can find you and work with you, including your listing in the Well-Led Business Services Marketplace.
+1. Introductions
+2. The biggest takeaway you want people to get
+3. A story of how it has been applied in similar settings, and how viewers and listeners can apply it in their own service
+4. A teaching slot where you show your expertise in depth (you are welcome to bring an app and share your screen)
+5. FAQs, and how people can get hold of you
 
-To prepare: think about your one big takeaway and your story from practice. If you plan to share your screen, have it open and ready before we start. The session runs on EzyStage in your browser, with nothing to install, using the personal joining link you will receive once your date is confirmed."""
+Recordings last 30 to 45 minutes.
+
+There's nothing to prepare. It's a relaxed conversation, and your experience is the content.
+
+If you'd like to send anything useful for the conversation beforehand, such as a link, a resource or one diagram, just reply and I'll keep it with your notes.
+
+Looking forward to it."""
 
 CHECK_SYSTEM = """You screen guest applications for the Well-Led Network Expert Sessions, recorded conversations
 for registered managers and care leaders in UK health and social care.
@@ -338,7 +338,7 @@ def _email(contact: dict, subject: str, text: str) -> str:
     if not to:
         return "no email (no address on the application)"
     first = (contact or {}).get("firstname") or ""
-    body = f"Hi {first},\n\n{text}\n\nKind regards\nYeukai Kajidori\nFounder, Well-Led Network\nCreator of the Well-Led and Safe Supported Living Framework\nhttps://www.welllednetwork.com/blog\nWork with me: https://shor.by/wln-work-with-me\nThe Kajidori Collective Ltd"
+    body = f"Hi {first or 'there'},\n\n{text}\n\nKind regards\nYeukai Kajidori\nFounder, Well-Led Network\nCreator of the Well-Led and Safe Supported Living Framework\nhttps://www.welllednetwork.com/blog\nWork with me: https://shor.by/wln-work-with-me\nThe Kajidori Collective Ltd"
     html = "<br>".join(_link(l) for l in body.split("\n"))
     r = requests.post(f"{BREVO}/smtp/email", timeout=30,
                       headers={"api-key": key, "accept": "application/json", "content-type": "application/json"},
@@ -405,8 +405,7 @@ def approve(store, app: dict, items: list[dict] | None = None, note: str = "") -
                      else f"stage not changed ({st.status_code}): check Clustdoc has a stage called '{APPROVED_STAGE}'")
     except Exception:
         pass
-    steps.append(_email(app.get("contact") or {}, "You're approved: choose a date for your Well-Led Network Expert Session",
-                        BOOKING_TEXT))
+    steps.append(_email(app.get("contact") or {}, APPROVAL_SUBJECT, BOOKING_TEXT))
     steps.append(add_to_list(app.get("contact") or {}))
     if store.r:
         store.r.hset(DONE, str(app_id), "approved " + datetime.now(UK).strftime("%d %b %H:%M"))
@@ -505,12 +504,72 @@ def _approved_at(store, aid: str, done_val: str) -> datetime | None:
     return d.replace(year=now.year - 1) if d > now + timedelta(days=1) else d
 
 
+# ---------------------------------------------------------------- EzyStage bookings (12 Dec 2026)
+# New Expert Sessions are EzyStage webinars Yeukai sets up once a guest's date is confirmed, titled
+# "Expert Session: <guest name> (<business>)", with the guest registered on the free ticket. The chase
+# reminders stop when the guest's email is registered on an upcoming Expert Session webinar, or their full
+# name is in its title. Needs EZYSTAGE_API_KEY (Owner key) and EZYSTAGE_API_BASE (the API root the
+# key was tested on, the part before /v1). Requests carry a browser User-Agent: without one Cloudflare
+# answers 403 (error 1010). If either setting is missing this check is simply skipped.
+EZ_CACHE = "wln:expert_ezystage_booked"   # json {"emails": [...], "titles": [...]}, cached 10 minutes
+EZ_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+         "Chrome/131.0 Safari/537.36")
+
+
+def _ez(path: str, **params):
+    base = os.getenv("EZYSTAGE_API_BASE", "").strip().rstrip("/")
+    r = requests.get(f"{base}{path}", params=params or None, timeout=30,
+                     headers={"Authorization": f"Bearer {os.getenv('EZYSTAGE_API_KEY', '').strip()}",
+                              "Accept": "application/json", "User-Agent": EZ_UA})
+    r.raise_for_status()
+    return r.json()
+
+
+def ezystage_bookings(store) -> dict:
+    """Emails and titles of upcoming EzyStage Expert Session webinars (live, not test webinars)."""
+    if not (os.getenv("EZYSTAGE_API_KEY", "").strip() and os.getenv("EZYSTAGE_API_BASE", "").strip()):
+        return {"emails": [], "titles": []}
+    if store.r:
+        hit = store.r.get(EZ_CACHE)
+        if hit:
+            return json.loads(hit)
+    emails, titles, cursor = set(), [], None
+    try:
+        for _ in range(5):
+            q = {"tab": "upcoming", "limit": 50}
+            if cursor:
+                q["cursor"] = cursor
+            data = _ez("/v1/webinars", **q)
+            for w in data.get("webinars") or []:
+                if w.get("isTest") or w.get("kind") != "live" or "expert session" not in (w.get("title") or "").lower():
+                    continue
+                titles.append((w.get("title") or "").lower())
+                for reg in (_ez(f"/v1/webinars/{w['id']}/registrations").get("registrations") or []):
+                    if reg.get("status", "registered") != "cancelled" and reg.get("email"):
+                        emails.add(reg["email"].strip().lower())
+            cursor = data.get("nextCursor")
+            if not cursor:
+                break
+    except Exception as exc:
+        print("[expert sessions] EzyStage booking check failed:", str(exc)[:200])
+        return {"emails": [], "titles": []}   # not cached, so the next run tries again
+    out = {"emails": sorted(emails), "titles": titles}
+    if store.r:
+        store.r.set(EZ_CACHE, json.dumps(out), ex=10 * 60)
+    return out
+
+
 def _is_booked(store, aid: str, app: dict | None) -> bool:
     if store.r.hexists(BOOKED_APPS, aid):
         return True
     c = (app or {}).get("contact") or {}
     email = (c.get("email") or "").lower()
     full = f"{c.get('firstname') or ''} {c.get('lastname') or ''}".strip().lower()
+    ez = ezystage_bookings(store)
+    if (email and email in ez["emails"]) or (full and " " in full and any(full in t for t in ez["titles"])):
+        store.r.hset(BOOKED_APPS, aid, datetime.now(UK).isoformat())
+        _tag(int(aid), "Expert Session - Booked")
+        return True
     for v in store.r.hgetall("wln:expert_booked").values():  # expert_brief.BOOKED
         try:
             b = json.loads(v)
