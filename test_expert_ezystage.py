@@ -101,3 +101,49 @@ assert ("PATCH", "/applications/777", {"stage": "3. Approved - awaiting booking"
 assert emails and emails[-1][0] == "ann@care.co.uk" and "reply to this email" in emails[-1][2]
 assert "Emailed 1 of 1" in msgs[-1]
 print("CANCELLED PASSED")
+
+# ---- Guest Brief + 7am reminder for any upcoming "Expert Session:" webinar (hand-made one, like Lisa's)
+import types
+sys.modules["telegram_io"] = types.SimpleNamespace(send_document=lambda *a, **k: None)
+eb.write_brief = lambda b: f"GUEST BRIEF: {b['name']} | app {b.get('app_id')} | " + \
+    "; ".join(f"{a['label']}={a['value']}" for a in b.get("booking_answers") or [])
+st3 = Store(); msgs3 = []; send3 = msgs3.append
+st3.r.hset(es.DONE, "777", "approved 1 Dec 10:00")
+es._cd = fake_cd
+LIST = {"webinars": [
+    {"id": "wL", "kind": "live", "isTest": False, "endedAt": None, "startsAt": "2026-12-17T10:00:00.000Z",
+     "title": "Expert Session: Lisa Brown (Supported Living Property Network)"},
+    {"id": "wT", "kind": "live", "isTest": True, "endedAt": None, "startsAt": "2026-12-24T09:00:00.000Z",
+     "title": "Expert Session: Test"},
+    {"id": "wM", "kind": "live", "isTest": False, "endedAt": None, "startsAt": "2026-12-17T20:00:00.000Z",
+     "title": "Well-Led Network Masterclass"}], "nextCursor": None}
+REGS = {"wL": []}
+def fake_ez2(path, method="GET", body=None, **q):
+    if path == "/v1/webinars": return LIST
+    if path.endswith("/registrations"): return {"registrations": REGS.get(path.split("/")[3], [])}
+    raise AssertionError(path)
+es._ez = fake_ez2
+
+sat = datetime(2026, 12, 12, 16, 0, tzinfo=UK)
+assert eb.ez_check(st3, send3, sat) == ["ez found wL"]
+assert "Expert Session found in EzyStage" in msgs3[-1] and "Lisa Brown" in msgs3[-1] and "No guest registered" in msgs3[-1]
+assert st3.r.hexists(es.EZ_WEBINARS, "wL")              # handed to the ended/cancelled watch (matched by name)
+assert not st3.r.hexists(eb.BOOKED, "ez:wT") and not st3.r.hexists(eb.BOOKED, "ez:wM")
+n = len(msgs3)
+REGS["wL"] = [{"name": "Lisa Brown", "email": "lisa@slpn.co.uk", "status": "registered"}]
+assert eb.ez_check(st3, send3, datetime(2026, 12, 15, 15, 59, tzinfo=UK)) == [] and len(msgs3) == n  # Tue 3:59pm
+assert json.loads(st3.r.hget(eb.BOOKED, "ez:wL"))["email"] == "lisa@slpn.co.uk"
+assert eb.ez_check(st3, send3, datetime(2026, 12, 15, 16, 5, tzinfo=UK)) == ["ez brief wL"]       # Tue 4:05pm
+assert msgs3[-1].startswith("GUEST BRIEF: Lisa Brown | app 777") and "Supported Living Property Network" in msgs3[-1]
+assert eb.ez_check(st3, send3, datetime(2026, 12, 16, 12, 0, tzinfo=UK)) == []                    # sent once
+assert eb.ez_check(st3, send3, datetime(2026, 12, 17, 6, 50, tzinfo=UK)) == []                    # before 7am
+assert eb.ez_check(st3, send3, datetime(2026, 12, 17, 7, 5, tzinfo=UK)) == ["ez today wL"]
+assert any("Today at 10:00am: Expert Session with Lisa Brown on EzyStage" in m for m in msgs3) and "recorded 777" in msgs3[-2]
+assert eb.ez_check(st3, send3, datetime(2026, 12, 17, 8, 0, tzinfo=UK)) == []
+# moved, then gone from the list
+LIST["webinars"][0]["startsAt"] = "2026-12-18T10:00:00.000Z"
+assert eb.ez_check(st3, send3, datetime(2026, 12, 17, 8, 30, tzinfo=UK)) == ["ez moved wL", "ez brief wL"] and any("moved in EzyStage" in m for m in msgs3[-2:])
+LIST["webinars"] = LIST["webinars"][1:]
+eb.ez_check(st3, send3, datetime(2026, 12, 17, 9, 0, tzinfo=UK))
+assert not st3.r.hexists(eb.BOOKED, "ez:wL")
+print("EZYSTAGE GUEST BRIEF AND REMINDER PASSED")

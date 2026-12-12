@@ -245,7 +245,8 @@ def check(store, send, force: bool = False) -> str:
     try:
         now = datetime.now(UK)
         events = _events()
-        known = _all(store)
+        # EzyStage sessions live in the same hash under "ez:<webinar id>" and are handled by ez_check()
+        known = {k: v for k, v in _all(store).items() if not k.startswith("ez:")}
         first_run = not store.r.exists(BOOKED) and not store.r.exists(BOOKED + ":init")
         notes = []
         current = set()
@@ -341,9 +342,133 @@ def check(store, send, force: bool = False) -> str:
                      "That slot is free again." + again + _offer_waitlist(store, b["start"]))
                 notes.append(f"cancelled {uid}")
             store.r.hdel(BOOKED, uid)
+        try:
+            notes += ez_check(store, send, now)
+        except Exception as exc:
+            print("[expert brief] EzyStage check failed:", str(exc)[:200])
         return f"checked {len(events)} entries; " + (", ".join(notes) or "nothing new")
     finally:
         _lock.release()
+
+
+# ---------------------------------------------------------------- EzyStage sessions (12 Dec 2026)
+# Every upcoming EzyStage live webinar whose title starts "Expert Session:" (made by 'guest date' or by hand,
+# test webinars ignored) gets the same Guest Brief on the Tuesday before at 4pm (or straight away if sooner)
+# and the 7am session-day reminder. The guest is the first registrant who isn't Yeukai; their name comes
+# from the title ("Expert Session: Lisa Brown (Business)") and they're matched to Clustdoc by email or name.
+# A hand-made webinar matched to Clustdoc is also handed to the ended/cancelled watch in expert_sessions.
+EZ_PREFIX = "expert session:"
+
+
+def _ez_upcoming(now: datetime) -> tuple[list[dict], int]:
+    """Upcoming Expert Session webinars, and how many upcoming webinars EzyStage listed in all."""
+    out, cursor, seen = [], None, 0
+    for _ in range(5):
+        q = {"tab": "upcoming", "limit": 50}
+        if cursor:
+            q["cursor"] = cursor
+        data = es._ez("/v1/webinars", **q)
+        for w in data.get("webinars") or []:
+            seen += 1
+            if w.get("isTest") or w.get("kind") != "live" or w.get("endedAt"):
+                continue
+            if not (w.get("title") or "").strip().lower().startswith(EZ_PREFIX):
+                continue
+            start = es._aware(w.get("startsAt"))
+            if start and now - timedelta(hours=3) <= start <= now + timedelta(days=120):
+                out.append({**w, "_start": start.astimezone(UK)})
+        cursor = data.get("nextCursor")
+        if not cursor:
+            break
+    return out, seen
+
+
+def _ez_title_parts(title: str) -> tuple[str, str]:
+    rest = title.strip()[len(EZ_PREFIX):].strip()
+    m = re.match(r"^(.*?)\s*\(([^()]*)\)\s*$", rest)
+    return (m.group(1).strip(), m.group(2).strip()) if m else (rest, "")
+
+
+def _ez_guest(wid: str) -> dict:
+    for reg in es._ez(f"/v1/webinars/{wid}/registrations").get("registrations") or []:
+        email = (reg.get("email") or "").strip()
+        if email and email.lower() not in _own() and reg.get("status", "registered") != "cancelled":
+            return {"name": (reg.get("name") or "").strip(), "email": email, "answers": reg.get("answers") or []}
+    return {"name": "", "email": "", "answers": []}
+
+
+def ez_check(store, send, now: datetime | None = None) -> list[str]:
+    if not store.r or not es._ez_ready():
+        return []
+    now = now or datetime.now(UK)
+    webinars, listed = _ez_upcoming(now)   # raises on an API failure, so nothing below runs on a bad read
+    known = {k: v for k, v in _all(store).items() if k.startswith("ez:")}
+    tracked = store.r.hgetall(es.EZ_WEBINARS)
+    notes, current = [], set()
+    for w in webinars:
+        wid, start = w["id"], w["_start"]
+        uid, start_iso = f"ez:{wid}", w["_start"].isoformat()
+        current.add(uid)
+        b = known.get(uid)
+        if b is None:
+            name, biz = _ez_title_parts(w.get("title") or "")
+            g = _ez_guest(wid)
+            app = _find_app(store, name or g["name"], g["email"]) if es._token() else None
+            answers = es._answers(es._items(app["id"])) if app else ""
+            extra = ([{"label": "Business (from the webinar title)", "value": biz}] if biz else []) + [
+                {"label": str(a.get("label") or a.get("question") or "Answer"), "value": str(a.get("value") or a.get("answer") or "")}
+                for a in g["answers"] if isinstance(a, dict)]
+            b = {"start": start_iso, "name": name or g["name"] or (es._name(app) if app else ""), "email": g["email"],
+                 "source": "ezystage", "webinar_id": wid, "booking_answers": extra,
+                 "app_id": app.get("id") if app else None, "app_answers": answers}
+            if app:
+                aid = str(app["id"])
+                store.r.hset(es.BOOKED_APPS, aid, now.isoformat())
+                store.r.hdel(WAITLIST, aid)
+                if wid not in tracked:   # hand-made webinar: let the ended/cancelled watch look after it too
+                    store.r.hset(es.EZ_WEBINARS, wid, json.dumps({"app_id": aid, "name": b["name"], "email": g["email"],
+                                                                 "start": start_iso, "title": w.get("title")}))
+            _save(store, uid, b)
+            if wid not in tracked:      # 'guest date' already told Yeukai about the ones it made
+                send("Expert Session found in EzyStage\n"
+                     f"Guest: {b['name'] or 'name not shown'}{', ' + biz if biz else ''}\n"
+                     f"When: {_when(start_iso)}\n"
+                     + (f"Registered: {g['email']}\n" if g["email"] else "No guest registered on it yet.\n")
+                     + (f"Clustdoc: {app['id']}\n" if app else "Clustdoc: no approved application matched, so the brief "
+                        "will only have what's in the webinar title.\n")
+                     + "Your Guest Brief follows on the Tuesday before at 4pm"
+                     + (" (sending it now, as the session is soon)." if _brief_due(start, now) else "."))
+            notes.append(f"ez found {wid}")
+        elif b.get("start") != start_iso:
+            send(f"Expert Session moved in EzyStage: {b.get('name') or 'guest'} is now {_when(start_iso)} "
+                 f"(was {_when(b['start'])}).")
+            b.update(start=start_iso, brief_sent=None, reminded=None)
+            _save(store, uid, b)
+            notes.append(f"ez moved {wid}")
+        if not b.get("email"):          # a guest registered after we first saw the webinar
+            g = _ez_guest(wid)
+            if g["email"]:
+                b["email"] = g["email"]
+                _save(store, uid, b)
+        if not b.get("brief_sent") and _brief_due(start, now):
+            _send_brief(store, send, uid, b)
+            notes.append(f"ez brief {wid}")
+        if not b.get("reminded") and start.date() == now.date() and now.hour >= 7 and start > now:
+            b["reminded"] = now.isoformat()
+            _save(store, uid, b)
+            send(f"Today at {start:%-I:%M%p}".replace("AM", "am").replace("PM", "pm")
+                 + f": Expert Session with {b.get('name') or 'your guest'} on EzyStage."
+                 + "\nOpen your EzyStage studio a few minutes early and bring the guest on stage from the room."
+                 + (f"\nAfter recording, reply: recorded {b['app_id']}" if b.get("app_id") else "")
+                 + "\nYour Guest Brief is below again.")
+            _send_brief(store, send, uid, b)
+            notes.append(f"ez today {wid}")
+    if not listed and known:
+        return notes    # EzyStage listing nothing upcoming at all is more likely a hiccup than real
+    for uid in known:
+        if uid not in current:          # ended, cancelled or no longer an Expert Session: stop briefing it
+            store.r.hdel(BOOKED, uid)
+    return notes
 
 
 # ---------------------------------------------------------------- waiting list
@@ -422,6 +547,10 @@ def _safe(store, send) -> None:
         print("[expert brief]", check(store, send))
     except Exception as exc:
         print("[expert brief failed]", exc)
+        try:  # a calendar feed problem must not stop the EzyStage briefs and reminders
+            print("[expert brief ezystage]", ez_check(store, send))
+        except Exception as exc2:
+            print("[expert brief ezystage failed]", exc2)
         if store.r and not store.r.set("wln:expert_brief_err", "1", nx=True, ex=6 * 3600):
             return
         try:
