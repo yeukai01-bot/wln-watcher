@@ -46,7 +46,8 @@ def fake_cd(method, path, **kw):
     cd_calls.append((method, path, kw.get("json")))
     if method == "GET" and path == "/applications/777": return Resp({"data": APP})
     if method == "GET" and path.endswith("/application-items"):
-        return Resp({"data": [{"title": "About you", "content": [{"label": "Business name", "value": "SLPN"}]}]})
+        return Resp({"data": [{"title": "About you", "content": [{"label": "Business name", "value": "SLPN"}]},
+                              {"id": 55, "title": "Book your Expert Session", "status": "1"}]})
     return Resp({"data": {}})
 WEB = {"status": "scheduled", "endedAt": None}
 def fake_ez(path, method="GET", body=None, **q):
@@ -76,6 +77,7 @@ assert reg["ticketId"] == "tk1" and reg["email"] == "lisa@slpn.co.uk"
 assert st.r.hexists(es.BOOKED_APPS, "777") and (777, "Expert Session - Booked") in tags and not emails
 assert "already has" in es.handle("guest date 777 Thu 14 Jan 9am", st)          # no double booking
 assert "is a Thursday" in es.handle("guest date 777 Fri 7 Jan 9am", st)
+assert ("POST", "/application-items/55/approve", None) in cd_calls and "booking step ticked" in out
 print("GUEST DATE PASSED")
 
 # ---- still scheduled: nothing happens

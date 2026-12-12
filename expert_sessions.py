@@ -690,6 +690,14 @@ def schedule_session(store, aid: str, slot_text: str) -> str:
         store.r.hdel("wln:expert_waitlist", aid)
         store.r.delete(EZ_CACHE)
     _tag(int(aid), "Expert Session - Booked")
+    try:  # tick off the portal's booking step, so the guest's checklist reads complete (Lisa, Keith: 12 Dec)
+        r = _cd("GET", f"/applications/{aid}/application-items", params={"per_page": 100})
+        for it in (r.json().get("data") or []) if r.status_code == 200 else []:
+            if (it.get("title") or "") == "Book your Expert Session" and not str(it.get("status", "")).startswith("2"):
+                ok = _cd("POST", f"/application-items/{it['id']}/approve").status_code == 200
+                steps.append("booking step ticked in Clustdoc" if ok else "booking step NOT ticked in Clustdoc")
+    except Exception as exc:
+        steps.append(f"booking step not ticked ({str(exc)[:80]})")
     return (f"Expert Session booked: {name} ({aid}), {_when_txt(when)}\n" + "; ".join(steps) + ".\n"
             f"Reminders to this guest have stopped. When it ends I'll move them to '{RECORDED_STAGE}' and ask you "
             f"to reply 'recorded {aid}'. If you cancel the webinar in EzyStage, I'll restart their reminders "
