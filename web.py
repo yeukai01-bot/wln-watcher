@@ -995,6 +995,30 @@ def expert_sessions_check():
     return jsonify({"result": expert_sessions.check(store, telegram.send_message, force=True)})
 
 
+@app.post("/ezystage/webhook/<secret>")
+def ezystage_webhook(secret: str):
+    """EzyStage webinar events (e.g. webinar.ended). Only nudges the Expert Session webinar check to run now;
+    the payload is not trusted, every status is read back from the EzyStage API."""
+    if not hmac.compare_digest(secret, os.getenv("EZYSTAGE_WEBHOOK_SECRET", "\x00")):
+        abort(403)
+    data = request.get_json(silent=True) or {}
+    obj = data.get("data") if isinstance(data.get("data"), dict) else data
+    wid = str((obj.get("webinar") or {}).get("id") if isinstance(obj.get("webinar"), dict)
+              else obj.get("webinarId") or obj.get("id") or "")
+    import threading
+    import expert_sessions
+
+    def run():
+        try:
+            print("[ezystage webhook]", data.get("type") or data.get("event"),
+                  expert_sessions.watch_webinars(store, telegram.send_message, only=wid or None))
+        except Exception as exc:
+            print("[ezystage webhook failed]", exc)
+
+    threading.Thread(target=run, daemon=True).start()
+    return jsonify({"ok": True})
+
+
 @app.get("/expert-sessions/bookings")
 def expert_bookings_check():
     """Run the Expert Session booking and Guest Brief check now (needs the X-Key header)."""

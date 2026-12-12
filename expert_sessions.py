@@ -467,6 +467,10 @@ def check(store, send, force: bool = False) -> str:
                      f"Reply: guest approve {aid}  or  guest decline {aid}")
                 notes.append(f"held {aid}")
         try:
+            notes += watch_webinars(store, send)
+        except Exception as exc:
+            print("[expert webinars failed]", exc)
+        try:
             notes += chase(store, send)
         except Exception as exc:
             print("[expert chase failed]", exc)
@@ -508,26 +512,32 @@ def _approved_at(store, aid: str, done_val: str) -> datetime | None:
 # New Expert Sessions are EzyStage webinars Yeukai sets up once a guest's date is confirmed, titled
 # "Expert Session: <guest name> (<business>)", with the guest registered on the free ticket. The chase
 # reminders stop when the guest's email is registered on an upcoming Expert Session webinar, or their full
-# name is in its title. Needs EZYSTAGE_API_KEY (Owner key) and EZYSTAGE_API_BASE (the API root the
-# key was tested on, the part before /v1). Requests carry a browser User-Agent: without one Cloudflare
-# answers 403 (error 1010). If either setting is missing this check is simply skipped.
+# name is in its title. Needs EZYSTAGE_API_KEY (Owner key); EZYSTAGE_API_BASE defaults to
+# https://api.ezystage.com. Requests carry a browser User-Agent: without one Cloudflare
+# answers 403 (error 1010). If the key is missing this check is simply skipped.
+def _ez_ready() -> bool:
+    return bool(os.getenv("EZYSTAGE_API_KEY", "").strip())
+
+
 EZ_CACHE = "wln:expert_ezystage_booked"   # json {"emails": [...], "titles": [...]}, cached 10 minutes
 EZ_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
          "Chrome/131.0 Safari/537.36")
 
 
-def _ez(path: str, **params):
-    base = os.getenv("EZYSTAGE_API_BASE", "").strip().rstrip("/")
-    r = requests.get(f"{base}{path}", params=params or None, timeout=30,
-                     headers={"Authorization": f"Bearer {os.getenv('EZYSTAGE_API_KEY', '').strip()}",
-                              "Accept": "application/json", "User-Agent": EZ_UA})
-    r.raise_for_status()
-    return r.json()
+def _ez(path: str, method: str = "GET", body: dict | None = None, **params):
+    base = os.getenv("EZYSTAGE_API_BASE", "https://api.ezystage.com").strip().rstrip("/")
+    r = requests.request(method, f"{base}{path}", params=params or None, json=body, timeout=30,
+                         headers={"Authorization": f"Bearer {os.getenv('EZYSTAGE_API_KEY', '').strip()}",
+                                  "Accept": "application/json", "Content-Type": "application/json",
+                                  "User-Agent": EZ_UA})
+    if r.status_code >= 400:
+        raise RuntimeError(f"EzyStage {method} {path} said {r.status_code}: {r.text[:200]}")
+    return r.json() if r.text.strip() else {}
 
 
 def ezystage_bookings(store) -> dict:
     """Emails and titles of upcoming EzyStage Expert Session webinars (live, not test webinars)."""
-    if not (os.getenv("EZYSTAGE_API_KEY", "").strip() and os.getenv("EZYSTAGE_API_BASE", "").strip()):
+    if not _ez_ready():
         return {"emails": [], "titles": []}
     if store.r:
         hit = store.r.get(EZ_CACHE)
@@ -557,6 +567,181 @@ def ezystage_bookings(store) -> dict:
     if store.r:
         store.r.set(EZ_CACHE, json.dumps(out), ex=10 * 60)
     return out
+
+
+# ---------------------------------------------------------------- "guest date 123 Thu 7 Jan 9am" (12 Dec 2026)
+# Yeukai confirms a guest's date on Telegram. The bot creates a 1080p live webinar on EzyStage, publishes it
+# without telling followers, and registers the guest on its free ticket. EzyStage's registration email
+# carries the guest's personal joining link, so the bot sends no email of its own (no duplicate messages).
+# EzyStage has no speaker invite for a single webinar: the guest joins as a registered attendee and Yeukai
+# brings them on stage in the room.
+# Each run of check() then looks at every webinar made this way:
+#   ended (endedAt set)        -> Clustdoc stage "4. Session recorded", Telegram asks for "recorded 123"
+#   cancelled or deleted       -> guest unbooked, reminders restart, waiting list emailed about the free slot
+# POST /ezystage/webhook/<EZYSTAGE_WEBHOOK_SECRET> only triggers that same check sooner; the payload is never
+# trusted, every status is read back from the EzyStage API.
+EZ_WEBINARS = "wln:expert_ez_webinars"   # hash webinar id -> json {app_id, name, email, start, done}
+RECORDED_STAGE = "4. Session recorded"
+SESSION_MIN = int(os.getenv("EXPERT_SESSION_MIN", "45"))
+_MONTHS = {m: i for i, m in enumerate(
+    ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
+_DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+
+def parse_slot(text: str, now: datetime | None = None) -> datetime:
+    """'Thu 7 Jan 9am', '7 January 2027 9:30am', 'thursday 7 jan 17:00' -> aware UK datetime in the future."""
+    now = now or datetime.now(UK)
+    t = re.sub(r"[,.]", " ", text.strip().lower())
+    wd = re.match(r"^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\s+", t)
+    if wd:
+        t = t[wd.end():]
+    m = re.match(r"^(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3})[a-z]*\s+(?:(\d{4})\s+)?"
+                 r"(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*$", t)
+    if not m or m.group(2) not in _MONTHS:
+        raise ValueError("I couldn't read that date. Use the form: guest date 123 Thu 7 Jan 9am")
+    day, month = int(m.group(1)), _MONTHS[m.group(2)]
+    hour, minute, ampm = int(m.group(4)), int(m.group(5) or 0), m.group(6)
+    if ampm:
+        if not 1 <= hour <= 12:
+            raise ValueError("That time doesn't look right (use 9am, 9:30am or 17:00).")
+        hour = hour % 12 + (12 if ampm == "pm" else 0)
+    if hour > 23 or minute > 59:
+        raise ValueError("That time doesn't look right (use 9am, 9:30am or 17:00).")
+    year = int(m.group(3)) if m.group(3) else now.year
+    try:
+        when = datetime(year, month, day, hour, minute, tzinfo=UK)
+    except ValueError:
+        raise ValueError("That date doesn't exist.")
+    if not m.group(3) and when < now:
+        when = when.replace(year=year + 1)
+    if when < now:
+        raise ValueError("That date is in the past.")
+    if wd and _DAYS[when.weekday()] != wd.group(1):
+        raise ValueError(f"{when:%-d %B %Y} is a {when:%A}, not a {wd.group(0).strip().title()}. Check the date.")
+    return when
+
+
+def _when_txt(d: datetime) -> str:
+    return d.astimezone(UK).strftime("%A %-d %B %Y, %-I:%M%p").replace("AM", "am").replace("PM", "pm")
+
+
+def schedule_session(store, aid: str, slot_text: str) -> str:
+    if not _ez_ready():
+        return "EZYSTAGE_API_KEY isn't set in Render yet, so I can't create the webinar."
+    if not _token():
+        return "CLUSTDOC_API_TOKEN isn't set in Render yet."
+    try:
+        when = parse_slot(slot_text)
+    except ValueError as exc:
+        return str(exc)
+    for wid, v in (store.r.hgetall(EZ_WEBINARS) if store.r else {}).items():
+        b = json.loads(v)
+        if str(b.get("app_id")) == aid and not b.get("done"):
+            return (f"{b.get('name') or aid} already has an Expert Session webinar on {_when_txt(_aware(b['start']))} "
+                    f"(EzyStage {wid}). Cancel that one in EzyStage first, then send the new date.")
+    r = _cd("GET", f"/applications/{aid}")
+    if r.status_code != 200:
+        return f"Couldn't find Clustdoc application {aid} ({r.status_code})."
+    app = r.json().get("data") or {}
+    c = app.get("contact") or {}
+    email, name = (c.get("email") or "").strip(), _name(app)
+    if not email:
+        return f"Clustdoc {aid} has no email address, so the guest can't be registered."
+    try:
+        import expert_brief
+        business = expert_brief._business(_answers(_items(int(aid))))
+    except Exception:
+        business = ""
+    title = f"Expert Session: {name}" + (f" ({business})" if business else "")
+    steps = []
+    try:
+        w = _ez("/v1/webinars", "POST", {
+            "title": title[:191], "kind": "live", "quality": "1080p", "latency": "ultra",
+            "startsLocal": when.strftime("%Y-%m-%dT%H:%M"), "timezone": "Europe/London",
+            "durationMin": SESSION_MIN, "showOnChannel": False, "announceFollowers": False,
+            "page": {"hosts": [{"name": "Yeukai Kajidori"}, {"name": name[:80], "bio": business[:160] or None}]}})
+        w = w.get("webinar", w)
+        wid = w["id"]
+        steps.append("webinar created (1080p, live)")
+        if store.r:   # remember it straight away, so a later failure can't leave an untracked webinar
+            store.r.hset(EZ_WEBINARS, wid, json.dumps({"app_id": aid, "name": name, "email": email,
+                                                       "start": when.isoformat(), "title": title}))
+        _ez(f"/v1/webinars/{wid}/publish", "POST", {"notify": False})
+        steps.append("published without notifying followers")
+        tickets = [t for t in (_ez(f"/v1/webinars/{wid}/tickets").get("tickets") or []) if t.get("kind") == "free"]
+        if not tickets:
+            raise RuntimeError("the webinar has no free ticket to register the guest on")
+        first = (c.get("firstname") or name).strip()
+        _ez(f"/v1/webinars/{wid}/registrations", "POST",
+            {"ticketId": tickets[0]["id"], "name": name[:120], "email": email, "timezone": "Europe/London",
+             "nickname": first[:200]})
+        steps.append(f"{email} registered (EzyStage emails them their joining link)")
+    except Exception as exc:
+        return (f"Expert Session for {name} ({aid}) NOT fully set up: {str(exc)[:300]}\n"
+                + (f"Done so far: {'; '.join(steps)}." if steps else "Nothing was created.")
+                + "\nCheck EzyStage before trying again.")
+    if store.r:
+        store.r.hset(BOOKED_APPS, aid, datetime.now(UK).isoformat())
+        store.r.hdel("wln:expert_waitlist", aid)
+        store.r.delete(EZ_CACHE)
+    _tag(int(aid), "Expert Session - Booked")
+    return (f"Expert Session booked: {name} ({aid}), {_when_txt(when)}\n" + "; ".join(steps) + ".\n"
+            f"Reminders to this guest have stopped. When it ends I'll move them to '{RECORDED_STAGE}' and ask you "
+            f"to reply 'recorded {aid}'. If you cancel the webinar in EzyStage, I'll restart their reminders "
+            f"and email the waiting list.\nWebinar title: {title}")
+
+
+def watch_webinars(store, send, only: str | None = None) -> list[str]:
+    """Check every webinar made by schedule_session for ended or cancelled."""
+    if not store.r or not _ez_ready():
+        return []
+    notes = []
+    for wid, v in store.r.hgetall(EZ_WEBINARS).items():
+        if only and wid != only:
+            continue
+        b = json.loads(v)
+        if b.get("done"):
+            continue
+        aid = str(b.get("app_id"))
+        try:
+            w = _ez(f"/v1/webinars/{wid}")
+            w = w.get("webinar", w)
+            status = str(w.get("status") or "").lower()
+        except RuntimeError as exc:
+            if " said 404" not in str(exc):
+                print("[expert sessions] EzyStage webinar check failed:", str(exc)[:200])
+                continue
+            status, w = "deleted", {}
+        if w.get("endedAt") or status in ("ended", "finished", "completed"):
+            st = _cd("PATCH", f"/applications/{aid}", json={"stage": RECORDED_STAGE})
+            _tag(int(aid), "Expert Session - Recorded")
+            b["done"] = "ended"
+            send(f"Expert Session recorded: {b.get('name')} ({aid}).\n"
+                 + (f"Clustdoc moved to '{RECORDED_STAGE}'." if st.status_code == 200
+                    else f"Clustdoc stage NOT changed ({st.status_code}).")
+                 + f"\nReply 'recorded {aid}' to start the promotion pack.")
+            notes.append(f"ended {wid}")
+        elif status in ("cancelled", "canceled", "deleted"):
+            b["done"] = status
+            store.r.hdel(BOOKED_APPS, aid)
+            store.r.hset(APPROVED_AT, aid, datetime.now(UK).isoformat())
+            store.r.hset(CHASE, aid, json.dumps({"n": 0}))
+            store.r.delete(EZ_CACHE)
+            _cd("PATCH", f"/applications/{aid}", json={"stage": APPROVED_STAGE})
+            _tag(int(aid), "Expert Session - Cancelled")
+            try:
+                import expert_brief
+                wl = expert_brief._offer_waitlist(store, b["start"])
+            except Exception as exc:
+                wl = f"\nWaiting list NOT emailed: {str(exc)[:120]}"
+            send(f"Expert Session webinar {status}: {b.get('name')} ({aid}), {_when_txt(_aware(b['start']))}. "
+                 f"That slot is free again. They're back to '{APPROVED_STAGE}' and will get a reminder in "
+                 f"{CHASE_DAYS[0]} days if they don't pick a new date (reply 'guest stop {aid}' to stop that)." + wl)
+            notes.append(f"{status} {wid}")
+        else:
+            continue
+        store.r.hset(EZ_WEBINARS, wid, json.dumps(b))
+    return notes
 
 
 def _is_booked(store, aid: str, app: dict | None) -> bool:
@@ -675,8 +860,8 @@ def on_guest_reply(store, sender: str, subject: str, body: str, send) -> str:
             return "guest later"
         if not _is_booked(store, aid, app):
             send(f"Expert Session guest replied: {name} ({aid}), not booked yet. Automatic follow-ups paused "
-                 f"while you talk.\nThey said: {said}\n\nIf they name a date and time, confirm it, create the session "
-                 f"in EzyStage WEBINAR mode (https://ezystage.com, not meeting mode) and email them their personal "
+                 f"while you talk.\nThey said: {said}\n\nIf they name a date and time, reply 'guest date {aid} Thu 7 Jan 9am' "
+                 f"(their date) and I'll set up the EzyStage webinar and register them, which emails them their "
                  f"joining link. Reply 'guest restart {aid}' to resume the reminders.")
         return "guest reply"
     return ""
@@ -727,6 +912,11 @@ def handle(text: str, store) -> str | None:
         store.r.hset(CHASE, aid, json.dumps(state))
         return (f"Follow-ups stopped for {aid}." if what == "stop"
                 else f"Follow-ups restarted for {aid}: first reminder in {CHASE_DAYS[0]} days if they haven't booked.")
+    dm = re.match(r"^guest\s+date\s+(\d+)\s+(.+)$", t)
+    if dm:
+        if not store.r:
+            return "No memory store."
+        return schedule_session(store, dm.group(1), dm.group(2))
     pm = re.match(r"^guest\s+probe\s+(\d+)$", t)
     if pm:
         return probe(int(pm.group(1)))
@@ -763,7 +953,8 @@ def _safe(store, send) -> None:
         print("[expert sessions]", check(store, send))
     except Exception as exc:
         print("[expert sessions failed]", exc)
-        try:  # a Clustdoc listing hiccup must not stop the follow-ups
+        try:  # a Clustdoc listing hiccup must not stop the webinar watch or the follow-ups
+            print("[expert webinars]", watch_webinars(store, send))
             print("[expert chase]", chase(store, send))
         except Exception as exc2:
             print("[expert chase failed]", exc2)
