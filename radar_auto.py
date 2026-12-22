@@ -3,10 +3,15 @@
 Added 8 Dec 2026 at Yeukai's request ("I only want to come in when I have to make a phone call").
 
 First emails (on by default):
-  * Each weekday from 09:00 UK, the wln-followups-send cron job sends every radar first email that is
+  * Each weekday from 09:30 UK (changed 15 Dec 2026 from 09:00, so Lead Generation can set holds first), the
+    wln-followups-send cron job sends every radar first email that is
     still waiting by hand: radar leads from the last RECENT_DAYS days that may be emailed (company number +
     email found), are not queued in SalesBlink, not a one-off review, not held, not suppressed, and not
     already in Gmail Sent. Same text the bot drafted (the free Report Review email), from Yeukai's Gmail.
+  * Holds (15 Dec 2026): before sending, the job reads the holds Lead Generation wrote in Gmail (see holds.py: a
+    draft whose subject starts "RADAR HOLD", one "hold: <key> | <reason>" line per provider) and skips every
+    match, logging each skip. It also skips any service whose CQC report says enforcement action is live.
+    If the holds cannot be read it sends nothing and tries again on the next 15 minute run.
   * At most DAILY_CAP a day, 20 seconds apart. Once sent, the existing follow-up series (followups.py)
     finds them in Gmail Sent and carries on: day 2, 7, 28, 45. Replies stop everything.
   * The morning radar message says which ones will go; "hold P2" keeps one back, "radar auto off" stops all.
@@ -37,7 +42,7 @@ from zoneinfo import ZoneInfo
 UK = ZoneInfo("Europe/London")
 FLAGS = "wln:radar_auto"
 DONE = "wln:radar_auto_done"   # {"emails": "YYYY-MM-DD", "letters": "YYYY-MM-DD"}
-SEND_AT = (9, 0)   # the first run of the wln-followups-send cron (09:00 UK)
+SEND_AT = (9, 30)   # first send of the day, UK time. Was 9:00; moved 15 Dec 2026 so holds are in place first
 LETTERS_AT = (11, 0)
 RECENT_DAYS = int(os.getenv("RADAR_AUTO_DAYS", "3"))
 DAILY_CAP = int(os.getenv("RADAR_AUTO_CAP", "15"))
@@ -91,7 +96,7 @@ def eligible(p: dict, suppressed: set, today: date) -> bool:
     return (today - day).days <= RECENT_DAYS
 
 
-def due(store, today: date) -> list[dict]:
+def due(store, today: date, cap: int | None = DAILY_CAP) -> list[dict]:
     suppressed = set(e.lower() for e in store.suppressed())
     seen, out = set(), []
     for p in sorted(store.prospects(), key=lambda x: x.get("radar_date", ""), reverse=True):
@@ -100,7 +105,7 @@ def due(store, today: date) -> list[dict]:
             continue
         seen.add(e)
         out.append(p)
-    return out[:DAILY_CAP]
+    return out[:cap] if cap else out
 
 
 def morning_note(made: list[dict]) -> str:
@@ -108,7 +113,7 @@ def morning_note(made: list[dict]) -> str:
     go = [p["code"] for p in made if p.get("can_email") and not p.get("sb_queued_at")]
     if not go:
         return ""
-    return (f"\n\nAutopilot: {', '.join(go)} go out by email automatically from your Gmail at 9:00 this morning, "
+    return (f"\n\nAutopilot: {', '.join(go)} go out by email automatically from your Gmail from 9:30 this morning (unless held), "
             "then the follow-ups run on their own. Reply 'hold P2' to keep one back, or 'radar auto off' to stop.")
 
 
@@ -164,29 +169,74 @@ def _already_sent(m, addr: str, since: date) -> bool:
     return bool(followups._search(m, f"in:sent to:{addr} after:{since:%Y/%m/%d}"))
 
 
-def send_emails(store, send, today: date, sender=None, imap_factory=None) -> str:
-    import followups
+def _notify_once(store, send, key: str, today: date, text: str) -> None:
+    """Telegram note at most once a day for a repeating problem (the cron job runs every 15 minutes)."""
+    seen = _get(store, "wln:radar_auto_notes", {})
+    if seen.get(key) == today.isoformat():
+        return
+    seen[key] = today.isoformat()
+    _set(store, "wln:radar_auto_notes", seen)
+    send(text)
 
-    todo = due(store, today)
+
+def send_emails(store, send, today: date, sender=None, imap_factory=None, hold_loader=None, enforcement_check=None) -> str:
+    import followups
+    import holds as holdlib
+
+    todo = due(store, today, cap=None)   # the daily cap is applied after holds, so a held lead does not use a slot
     done = _get(store, DONE, {})
-    done["emails"] = today.isoformat()
-    _set(store, DONE, done)
     if not todo:
+        done["emails"] = today.isoformat()
+        _set(store, DONE, done)
         return "no radar emails waiting"
     sender = sender or _send
-    sent, skipped, sam_fail = [], [], []
+    check_enforcement = enforcement_check or holdlib.enforcement_reason
+    sent, skipped, sam_fail, held = [], [], [], []
     m = (imap_factory or followups._imap)()
     try:
+        # Holds first. If they cannot be read, send nothing and try again on the next run (not marked done).
+        try:
+            hold_map, n_msgs = (hold_loader or holdlib.load_holds)(m)
+        except Exception as exc:
+            print(f"[radar hold] could not read the holds ({type(exc).__name__}: {str(exc)[:120]}); nothing sent this run")
+            _notify_once(store, send, "hold_error", today,
+                         "Radar autopilot: the holds list could not be read from Gmail, so no first emails were sent. "
+                         "It tries again every 15 minutes until 12:59 UK. Nothing needs doing unless this repeats.")
+            return "holds unreadable, nothing sent"
+        print(f"[radar hold] {len(hold_map)} hold(s) read from {n_msgs} message(s); {len(todo)} lead(s) waiting")
+        done["emails"] = today.isoformat()
+        _set(store, DONE, done)
         for p in todo:
+            if len(sent) >= DAILY_CAP:
+                break
+            name = p.get("location_name", "")
             try:
+                why = holdlib.match(p, hold_map)
+                if why:
+                    print(f"[radar hold] SKIPPED {name} ({p['email']}): on the holds list: {why}")
+                    held.append(f"{name} ({p['email']}): {why}")
+                    p["held_on"], p["held_reason"] = today.isoformat(), why
+                    store.put_prospect(p)
+                    continue
                 since = datetime.strptime(p["radar_date"], "%Y-%m-%d").date() - timedelta(days=1)
                 if _already_sent(m, p["email"], since):
                     p["auto_sent_at"], p["status"] = int(time.time()), "sent"
                     store.put_prospect(p)
                     continue
+                if p.get("enforcement_checked") != today.isoformat():
+                    why = check_enforcement(p)
+                    if why is None:
+                        print(f"[radar hold] enforcement check unavailable for {name}; sending on the holds list alone")
+                    else:
+                        p["enforcement_checked"], p["enforcement"] = today.isoformat(), why
+                        store.put_prospect(p)
+                if p.get("enforcement") and p.get("enforcement_checked") == today.isoformat():
+                    print(f"[radar hold] SKIPPED {name} ({p['email']}): live enforcement in the CQC report: {p['enforcement']}")
+                    held.append(f"{name} ({p['email']}): live enforcement, {p['enforcement']}")
+                    continue
                 sender(p)
             except Exception as exc:
-                skipped.append(f"{p.get('code', '')} {p.get('location_name', '')} ({type(exc).__name__})")
+                skipped.append(f"{p.get('code', '')} {name} ({type(exc).__name__})")
                 continue
             p["auto_sent_at"], p["status"] = int(time.time()), "sent"
             why = log_to_sam(p)
@@ -194,7 +244,7 @@ def send_emails(store, send, today: date, sender=None, imap_factory=None) -> str
             store.put_prospect(p)
             if why:
                 sam_fail.append(why)
-            sent.append(f"{p.get('location_name', '')} ({p['email']})")
+            sent.append(f"{name} ({p['email']})")
             time.sleep(20)
     finally:
         try:
@@ -202,12 +252,13 @@ def send_emails(store, send, today: date, sender=None, imap_factory=None) -> str
         except Exception:
             pass
     send(("Radar autopilot sent from your Gmail:\n" + "\n".join(sent) if sent else "Radar autopilot: nothing sent.")
+         + ("\n\nHeld, not sent:\n" + "\n".join(held) if held else "")
          + ("\n\nNot sent: " + "; ".join(skipped) if skipped else "")
          + (f"\n\nLogged in sam.ai (CQC Report Radar, Emailed): {len(sent) - len(sam_fail)} of {len(sent)}"
             + (f". Not logged: {sam_fail[0]}" if sam_fail else "") if sent else "")
          + ("\n\nFollow-ups run on their own; Grok answers replies and sends the booking link. "
             "You hear from me when someone books." if sent else ""))
-    return f"sent {len(sent)}"
+    return f"sent {len(sent)}, held {len(held)}"
 
 
 def post_letters(store, send, today: date) -> str:
@@ -251,14 +302,14 @@ def handle(text: str, store) -> str | None:
         today = datetime.now(UK).date()
         waiting = due(store, today)
         return (f"Radar autopilot. First emails: {'ON' if f['emails'] else 'OFF'}. Printed letters: {'ON' if f['letters'] else 'OFF'}.\n"
-                + (("Waiting to go at 9:00: " + ", ".join(f"{p.get('code')} {p.get('location_name')}" for p in waiting))
+                + (("Waiting to go from 9:30 (holds are checked first): " + ", ".join(f"{p.get('code')} {p.get('location_name')}" for p in waiting))
                    if waiting else "Nothing waiting to go."))
     m = re.match(r"^(radar|letters) auto (on|off)$", t)
     if m:
         name = "emails" if m.group(1) == "radar" else "letters"
         set_flag(store, name, m.group(2) == "on")
         if name == "emails":
-            return f"Radar first emails are now {'ON: they go from your Gmail at 9:00 on weekdays' if m.group(2) == 'on' else 'OFF: nothing goes until you turn them back on'}."
+            return f"Radar first emails are now {'ON: they go from your Gmail from 9:30 on weekdays, after the holds are checked' if m.group(2) == 'on' else 'OFF: nothing goes until you turn them back on'}."
         return (f"Printed letters are now {'ON: each weekday at 11:00 every letter waiting is posted, within your monthly cap' if m.group(2) == 'on' else 'OFF: letters only go when you reply post all'}.")
     m = re.match(r"^(hold|unhold)\s+((?:p\d+[\s,]*)+)$", t)
     if m:

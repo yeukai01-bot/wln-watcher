@@ -283,7 +283,7 @@ def email_body(p: dict, rv: dict, review_link: str, video_link: str = "") -> str
         "If one of the three hits home, reply \"call\" and I will give you 20 minutes this week, no charge. "
         f"Or pick a time that suits you: {ENROLMENT_CALL}",
         "If you would rather not hear from me again, just reply 'remove' and I will not contact you.",
-        "Kind regards\nYeukai Kajidori\nFounder, Well-Led Network\nCreator of the Well-Led and Safe Supported Living Framework\nhttps://www.welllednetwork.com/blog\nWork with me: https://shor.by/wln-work-with-me\nThe Kajidori Collective Ltd",
+        "Kind regards\nYeukai Kajidori\nFounder, Well-Led Network™\nCreator of the Well-Led and Safe Supported Living Framework\nhttps://www.welllednetwork.com/blog\nWork with me: https://shor.by/wln-work-with-me\nThe Kajidori Collective Ltd",
         WHATSAPP_PS,
     ]
     return "\n\n".join(parts)

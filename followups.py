@@ -62,7 +62,7 @@ MIN_GAP_DAYS = 3
 FREE_MAIL = {"gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "hotmail.co.uk", "yahoo.com", "yahoo.co.uk",
              "live.com", "live.co.uk", "icloud.com", "me.com", "aol.com", "btinternet.com", "sky.com", "msn.com"}
 
-SIGNATURE = ("Kind regards\nYeukai Kajidori\nFounder, Well-Led Network\nCreator of the Well-Led and Safe Supported Living "
+SIGNATURE = ("Kind regards\nYeukai Kajidori\nFounder, Well-Led Network™\nCreator of the Well-Led and Safe Supported Living "
              "Framework\nhttps://www.welllednetwork.com/blog\nWork with me: https://shor.by/wln-work-with-me\n"
              "The Kajidori Collective Ltd")
 WHATSAPP_PS = ("P.S. Want quick answers to your CQC questions? Join the Well-Led Network, my free WhatsApp group for UK "

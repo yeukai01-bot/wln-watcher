@@ -386,7 +386,7 @@ Rules:
   other managers through reports like theirs, and do not invent results).
 - Address the registered manager by first name if one is given, otherwise "Dear [Service name] team".
 - Include this final line exactly: "If you would rather not hear from me again, just reply 'remove' and I will not contact you."
-- Sign off, one item per line: Kind regards / Yeukai Kajidori / Founder, Well-Led Network / Creator of the Well-Led and Safe Supported Living Framework / https://www.welllednetwork.com/blog / Work with me: https://shor.by/wln-work-with-me / The Kajidori Collective Ltd
+- Sign off, one item per line: Kind regards / Yeukai Kajidori / Founder, Well-Led Network™ / Creator of the Well-Led and Safe Supported Living Framework / https://www.welllednetwork.com/blog / Work with me: https://shor.by/wln-work-with-me / The Kajidori Collective Ltd
 - After the sign off, end with this P.S. exactly: "P.S. Want quick answers to your CQC questions? Join the Well-Led Network, my free WhatsApp group for UK care leaders. Managers post their questions and I answer them there: https://shor.by/wln-whatsapp"
 
 Reply in exactly this format:
@@ -512,6 +512,85 @@ def prepare(p: dict, n: int, store, suppressed: set, co_stats: dict) -> dict:
     return store.put_prospect(p)
 
 
+GROKBOT_WEBHOOK_TIMEOUT = 25  # seconds; a slow webhook must never hold up or fail the morning run
+
+
+def radar_csv_link(day: str) -> str:
+    """Today's sam.ai import CSV link, the same one put in the Telegram summary ("" if APPROVALS_KEY is not set)."""
+    if not os.getenv("APPROVALS_KEY"):
+        return ""
+    import hashlib
+    import hmac
+
+    tok = hmac.new(os.getenv("APPROVALS_KEY").encode(), f"radar:{day}".encode(), hashlib.sha256).hexdigest()[:24]
+    return f"{REPLIES_URL}/radar/{day}/{tok}.csv"
+
+
+def grokbot_payload(made: list, day: str, csv_link: str = "") -> dict:
+    """JSON body for the WLN Lead Generation webhook routine: today's radar list."""
+    providers = []
+    for p in made:
+        providers.append({
+            "code": p.get("code", ""),
+            "name": p.get("location_name", ""),
+            "email": p.get("email", ""),
+            "cqc_location_id": p.get("location_id", ""),
+            "rating": p.get("rating", ""),
+            "report_date": p.get("report_date", ""),
+            "weak_key_questions": list(p.get("weak_key_questions") or []),
+            "provider_name": p.get("provider_name", ""),
+            "provider_id": p.get("provider_id", ""),
+            "service_type": p.get("service_type", ""),
+            "registered_manager": p.get("registered_manager", ""),
+            "companies_house": p.get("companies_house", ""),
+            "can_email": bool(p.get("can_email")),
+            "region": p.get("region", ""),
+            "local_authority": p.get("local_authority", ""),
+            "town": p.get("town", ""),
+            "postcode": p.get("postcode", ""),
+            "phone": p.get("phone", ""),
+            "website": p.get("website", ""),
+            "cqc_page": p.get("cqc_page", ""),
+            "single_site": bool(p.get("single_site")),
+            "review_url": p.get("review_url", ""),
+            "note": p.get("note", ""),
+            "prospect_id": p.get("id", ""),
+        })
+    return {
+        "source": "wln-morning-watcher",
+        "event": "cqc_radar_daily_list",
+        "date": day,
+        "csv_url": csv_link or "",
+        "count": len(providers),
+        "providers": providers,
+    }
+
+
+def notify_grokbot(made: list, day: str, csv_link: str = "") -> bool:
+    """POST today's radar list to the WLN Lead Generation webhook routine, so its pre-09:00 check
+    does not need Telegram. Never raises: any problem is logged as a warning and the radar carries on.
+    Does nothing (one log line) unless both GROKBOT_WEBHOOK_URL and GROKBOT_WEBHOOK_SECRET are set."""
+    try:
+        url = (os.getenv("GROKBOT_WEBHOOK_URL") or "").strip()
+        secret = (os.getenv("GROKBOT_WEBHOOK_SECRET") or "").strip()
+        if not url or not secret:
+            print("grokbot webhook: GROKBOT_WEBHOOK_URL or GROKBOT_WEBHOOK_SECRET not set, skipping")
+            return False
+        body = grokbot_payload(made, day, csv_link or radar_csv_link(day))
+        r = requests.post(url, json=body, timeout=GROKBOT_WEBHOOK_TIMEOUT, headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {secret}",
+        })
+        if r.status_code >= 300:
+            print(f"grokbot webhook warning: HTTP {r.status_code}")
+            return False
+        print(f"grokbot webhook: sent {body['count']} providers for {day} (HTTP {r.status_code})")
+        return True
+    except Exception as exc:  # never let the webhook stop the radar or the Telegram messages
+        print(f"grokbot webhook warning: {type(exc).__name__}")
+        return False
+
+
 def run(store, telegram) -> None:
     if not os.getenv("CQC_API_KEY"):
         telegram.send_message("Report radar is not running yet: add your free CQC API key to Render as CQC_API_KEY.")
@@ -545,6 +624,7 @@ def run(store, telegram) -> None:
         telegram.send_message(f"Report radar: no new Inadequate or Requires improvement adult social care reports "
                               f"published in the last {period} ({len(candidates)} poor reports of any kind found on the CQC website)."
                               + ("\n\nWhy they were ruled out:\n" + breakdown if breakdown else ""))
+        notify_grokbot([], datetime.now(timezone.utc).strftime("%Y-%m-%d"))
         return
 
     suppressed = set(store.suppressed())
@@ -572,13 +652,8 @@ def run(store, telegram) -> None:
     except Exception as exc:
         print("salesblink radar step failed:", exc)
     day = made[0]["radar_date"]
-    csv_link = ""
-    if os.getenv("APPROVALS_KEY"):
-        import hashlib
-        import hmac
-
-        tok = hmac.new(os.getenv("APPROVALS_KEY").encode(), f"radar:{day}".encode(), hashlib.sha256).hexdigest()[:24]
-        csv_link = f"{REPLIES_URL}/radar/{day}/{tok}.csv"
+    csv_link = radar_csv_link(day)
+    notify_grokbot(made, day, csv_link)
     telegram.send_message(
         f"Report radar, {datetime.now().strftime('%d %B')}: {len(made)} services with a new Inadequate or Requires improvement report, "
         "each with a free Report Review written from their published report.\n\n"
