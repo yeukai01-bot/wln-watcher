@@ -42,6 +42,7 @@ import expert_sessions as es
 UK = ZoneInfo("Europe/London")
 ADAPTLY = "https://post.adaptlypost.com/post/api/v1"
 MARKETPLACE = "https://www.welllednetwork.com/channels/business-services-marketplace"
+INNER_CIRCLE = "https://shor.by/inner-circle"         # first call to action in every Expert Session post (23 Dec 2026)
 TESTIMONIAL = "https://shor.by/expert-testimonial"   # Feedspace 60-second video form (Shorby tracks clicks)
 TESTIMONIAL_TEXT = (
     "THANK YOU, AND ONE LAST FAVOUR\n\n"
@@ -59,7 +60,7 @@ ASKED = "wln:expert_asked"             # date key, once per Thursday
 ACCOUNTS = {
     "linkedin_me": os.getenv("ADAPTLY_LINKEDIN_ME", "cmvb2qlrr00jk01s8upgbbeio"),
     "linkedin_page": os.getenv("ADAPTLY_LINKEDIN_PAGE", "cmvpvi24j00bb01mvlmbkrmm1"),
-    "facebook": os.getenv("ADAPTLY_FACEBOOK_PAGE", "cmvb2tcuu00jo01s83n2dc8lf"),
+    "facebook": os.getenv("ADAPTLY_FACEBOOK_PAGE", "cmxrydbof005z01qlbc6d2kqp"),
     "instagram": os.getenv("ADAPTLY_INSTAGRAM", "cmvb2udp800jp01s8lgjg96fk"),
     "threads": os.getenv("ADAPTLY_THREADS", "cmvbhnt6q000301p1kuydyd82"),
 }
@@ -72,18 +73,19 @@ social care. Everything you write must read as if Yeukai (or, for the guest_* fi
 and wrote it himself. It must never sound like AI.
 
 WHO YEUKAI IS (use only when it genuinely fits the topic, one detail at a time, never all at once):
-23 years in UK health and social care, 15 as a CQC Registered Manager. Started in an Ofsted-regulated
-children's home. Registered Manager at Home Angels (homecare, two branches, about 3,000 hours a week, Good
-CQC ratings). Ran operations at Support Horizons in Berkshire (learning disability, autism and mental health
-support; local authority Preferred Provider with zero deficiencies). Grew PLS, a mental health supported
-living provider, from one site to five services in two years, and took a failing service from Embargo to
-Green with the local authority. External Director at MT Supported Living in Swindon.
+23 years in UK health and social care, 15 as a CQC Registered Manager. Started in a children's home. Was
+Registered Manager of a two-branch homecare agency delivering around 3,000 hours of care a week, rated Good by
+CQC. Led a learning disability and autism service to local authority Preferred Provider status with zero
+deficiencies. Grew a mental health supported living provider from one site to five services in two years. In a
+consulting role, took a service from local authority Embargo to Green.
+NEVER name a past or present employer, client or service of Yeukai's, or their county or town. Use the
+descriptions above instead. This covers Yeukai's own career only: the guest and their business are named.
 
 STRUCTURE FOR EVERY POST AND THE WRITE-UP: the SLAY model.
 - S, Story: open with a real, specific moment. Use what the guest wrote in their application, or tie the
-  topic to one real setting from Yeukai's own career above (for example "When I was running PLS..." or
-  "At Home Angels we..."). Name the real setting; real names of services, roles and regulators (CQC,
-  Ofsted, the local authority, supported living, domiciliary care) make it credible and current.
+  topic to one real setting from Yeukai's own career above (for example "In a homecare agency I ran...").
+  Describe the setting without naming the employer; real roles and regulators (CQC, Ofsted, the local
+  authority, supported living, domiciliary care) make it credible and current.
 - L, Lesson: the one thing that story taught, in a sentence or two.
 - A, Application: exactly three practical, actionable tips a registered manager could use this week. Give
   the how away: specific steps, records, questions or routines, not vague advice. Number them 1, 2, 3.
@@ -109,16 +111,20 @@ quote anything. Use \\n for line breaks.
 FACTS: use only what the guest wrote in their application and the facts about Yeukai above. Never invent
 statistics, quotes, results, names or events.
 
+THE MAIN CALL TO ACTION: every post and the write-up leads people to join the Well-Led Inner Circle, where
+members get the practical tools and guided support that go with these sessions. That comes first; finding the
+guest comes after it. Never promise a specific checklist or download unless the application says it is ready.
+
 PLATFORM RULES AND CALLS TO ACTION:
 - linkedin_me: Yeukai's personal LinkedIn. 1,000-1,250 characters. NO links at all. Name the guest in plain
-  text. End with a call to action such as "The full session, and where to find [guest], is on my profile."
-- linkedin_page: the Well-Led Network company page. 600-900 characters. NO links. End pointing readers to
-  the link on the Well-Led Network page to watch the session.
-- facebook: 700-1,100 characters. End with a clear call to action and this link exactly: MARKETPLACE_URL
-- instagram: 500-900 characters, no links. End with "The full session is linked in my bio." then 3 to 5
+  text. End with a call to action such as "To put this into practice with support, join the Well-Led Inner Circle. The link is on my profile."
+- linkedin_page: the Well-Led Network company page. 600-900 characters. NO links. End by
+  inviting readers to join the Well-Led Inner Circle through the link on the Well-Led Network page.
+- facebook: 700-1,100 characters. End by inviting readers to join the Well-Led Inner Circle with this link exactly: INNER_CIRCLE_URL
+- instagram: 500-900 characters, no links. End with "Join the Well-Led Inner Circle, link in my bio." then 3 to 5
   relevant hashtags on their own line.
-- threads: under 480 characters, no links, one short story line, one lesson, one tip, then "More on my
-  profile."
+- threads: under 480 characters, no links, one short story line, one lesson, one tip, then "Join the Well-Led
+  Inner Circle, link on my profile."
 - takeaways_*: the same five fields again for a second post a few days later. Lead with a different short
   story, then the guest's three takeaways turned into three tips a manager can act on this week, then the
   same style of call to action.
@@ -134,7 +140,7 @@ Return JSON only with these keys:
  "guest_facebook": "the guest's own Facebook post, SLAY model, 600-1,000 characters, three practical tips, ends with a call to action and this link exactly: MARKETPLACE_URL",
  "guest_instagram": "the guest's own Instagram caption, SLAY model, 500-800 characters, no links, three short tips, ends with 'Link in bio.' and 3 to 5 relevant hashtags",
  "writeup_title": "an SEO-friendly article title naming the topic and the guest, no colon-heavy clickbait",
- "writeup_markdown": "a 700-1,000 word standalone Well-Led Network article in markdown, written in Yeukai's voice using the SLAY model: open with a real story (the guest's, or one of Yeukai's real settings that fits), the lesson, then three practical tips under short H2 headings with specific steps a manager can take this week, then who the guest is, their give-back and how to reach them, and finish with a short paragraph inviting readers to find the guest in the Business Services Marketplace at MARKETPLACE_URL and to join the free Well-Led Network. No H1."}"""
+ "writeup_markdown": "a 700-1,000 word standalone Well-Led Network article in markdown, written in Yeukai's voice using the SLAY model: open with a real story (the guest's, or one of Yeukai's settings as described above, never named), the lesson, then three practical tips under short H2 headings with specific steps a manager can take this week, then who the guest is, their give-back and how to reach them, and finish with a short paragraph inviting readers first to join the Well-Led Inner Circle at INNER_CIRCLE_URL, then saying the guest is in the Business Services Marketplace at MARKETPLACE_URL. No H1."}"""
 
 
 # ---------------------------------------------------------------- small helpers
@@ -413,6 +419,14 @@ def _schedule(texts: dict, prefix: str, media: str, alt: str, when: datetime,
         r = _ad("POST", "/social-posts", json=body)
         if r.status_code in (200, 201):
             results.append(f"{label}: scheduled {when.strftime('%a %d %b %H:%M')}")
+        elif r.status_code == 403 and "posts.schedule" in r.text:
+            # the key may write drafts but not schedule (Contributor), so keep the post instead of losing it
+            r = _ad("POST", "/social-posts", json={**body, "saveAsDraft": True})
+            if r.status_code in (200, 201):
+                results.append(f"{label}: SAVED AS A DRAFT in AdaptlyPost for {when.strftime('%a %d %b %H:%M')}, NOT "
+                               "scheduled. The key can't schedule: approve it in AdaptlyPost, or ask Claude to")
+            else:
+                results.append(f"{label}: NOT scheduled and NOT saved ({r.status_code}: {r.text[:160]})")
         else:
             results.append(f"{label}: NOT scheduled ({r.status_code}: {r.text[:160]})")
     return results
@@ -503,7 +517,7 @@ def run(store, send, app_id: int, test: bool = False) -> str:
     role = title if (org and org.lower() in title.lower()) else ", ".join(x for x in (title, org) if x)
     answers = es._answers(items)
 
-    reply = ai._ask(COPY_SYSTEM.replace("MARKETPLACE_URL", MARKETPLACE),
+    reply = ai._ask(COPY_SYSTEM.replace("MARKETPLACE_URL", MARKETPLACE).replace("INNER_CIRCLE_URL", INNER_CIRCLE),
                     f"Guest: {name}\nRole: {role}\n\nTheir application:\n{answers}", max_tokens=8000)
     try:
         texts = ai._json(reply)

@@ -17,6 +17,8 @@ import os
 import re
 import threading
 import time
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from flask import Flask, abort, jsonify, request
 
@@ -32,6 +34,8 @@ HELP = (
     "Reply with topic numbers from this morning's list, e.g. 1 3, to approve them for publishing.\n"
     "queue shows what is waiting.\n"
     "cancel 2 withdraws topic 2 if it has not gone live.\n"
+    "later 940 8 Jan keeps an approved article back until that date, then it goes out as normal. now 940 lets it go straight away. "
+    "show 940 sends you the full draft to read.\n"
     "write <link> asks for an article on any page you have found, e.g. write https://www.cqc.org.uk/news/... You can add a note after the link.\n"
     "Approved topics are written, checked and published at the next publishing run, and you get the live link here.\n\n"
     "Expert Sessions (Clustdoc guests):\n"
@@ -214,6 +218,7 @@ def handle_text(text: str) -> str:
             return "Nothing is waiting to be published."
         return "Waiting to be published:\n" + "\n".join(
             f"{a['number']} ({a['date']}): {a['headline']}" + ("" if a.get("draft") else "  [draft in progress]")
+            + (f"  [held until {_nice_date(a['not_before'])}]" if held_back(a) else "")
             for a in waiting
         )
     br = re.match(r"^brief\s+(.+)$", text.strip(), re.I | re.S)
@@ -262,6 +267,15 @@ def handle_text(text: str) -> str:
     if w:
         url = w.group(2).rstrip(".,;:!?)]}'\"")
         return request_article(url, w.group(3).strip().lstrip(".,;: ").strip())
+    lt = re.match(r"^later\s+(\d+)\s+(.+)$", t)
+    if lt:
+        return hold_until(int(lt.group(1)), lt.group(2))
+    nw = re.match(r"^now\s+(\d+)$", t)
+    if nw:
+        return release_now(int(nw.group(1)))
+    sh = re.match(r"^show\s+(\d+)$", t)
+    if sh:
+        return show_draft(int(sh.group(1)))
     m = re.match(r"^(cancel|stop|withdraw)\s+(\d+)$", t)
     if m:
         n = int(m.group(2))
@@ -315,6 +329,68 @@ def handle_text(text: str) -> str:
         return ("Paste this link into NotiQ, API & MCP, Webhooks (events: reply.received and account.disconnected):\n\n"
                 + notiq_alerts.webhook_url())
     return "I did not understand that. " + HELP
+
+
+def _nice_date(iso: str) -> str:
+    return datetime.strptime(iso, "%Y-%m-%d").strftime("%a %d %b %Y")
+
+
+def held_back(a: dict) -> bool:
+    """True while an approved article is being kept back until a later date."""
+    return bool(a.get("not_before")) and a["not_before"] > datetime.now(ZoneInfo("Europe/London")).strftime("%Y-%m-%d")
+
+
+def _waiting(number: int) -> dict | None:
+    found = [a for a in store.approvals("approved") if a["number"] == number]
+    return found[-1] if found else None  # most recent if two days share a number
+
+
+def hold_until(number: int, when: str) -> str:
+    today = datetime.now(ZoneInfo("Europe/London")).date()
+    m = re.fullmatch(r"(?:until\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3})[a-z]*(?:\s+(\d{4}))?", when.strip())
+    try:
+        day = datetime.strptime(f"{m.group(1)} {m.group(2)} {m.group(3) or today.year}", "%d %b %Y").date()
+        if not m.group(3) and day < today:
+            day = day.replace(year=today.year + 1)
+    except (AttributeError, ValueError):
+        return "I couldn't read that date. Write it like: later 940 8 Jan"
+    if day <= today:
+        return "That date isn't in the future, so nothing was changed."
+    a = _waiting(number)
+    if not a:
+        return f"No approved topic {number} is waiting. Reply queue to see the list."
+    a["not_before"] = day.isoformat()
+    store.put_approval(a)
+    return (f"Held until {_nice_date(a['not_before'])}: {a['headline']}\nIt goes out at the first publishing run "
+            f"from that day. Reply now {number} to let it go sooner, or show {number} to read it.")
+
+
+def release_now(number: int) -> str:
+    a = _waiting(number)
+    if not a:
+        return f"No approved topic {number} is waiting. Reply queue to see the list."
+    a.pop("not_before", None)
+    store.put_approval(a)
+    return f"No longer held: {a['headline']}\nIt will go live at the next publishing run."
+
+
+def show_draft(number: int) -> str:
+    a = _waiting(number)
+    if not a:
+        return f"No approved topic {number} is waiting. Reply queue to see the list."
+    draft = a.get("draft") or ""
+    if not draft:
+        return f"The draft for {number} isn't written yet."
+    parts = []
+    while draft:
+        cut = draft[:3800]
+        if len(draft) > 3800 and "\n" in cut:
+            cut = cut[:cut.rfind("\n")]
+        parts.append(cut)
+        draft = draft[len(cut):].lstrip("\n")
+    for p in parts[:-1]:
+        telegram.send_message(p)
+    return parts[-1]
 
 
 def mark_published(number: int, url: str, short: str) -> str:
@@ -552,7 +628,7 @@ def telegram_webhook(secret: str):
 def list_approvals():
     if not _key_ok():
         abort(403)
-    return jsonify([a for a in store.approvals("approved")])
+    return jsonify([a for a in store.approvals("approved") if not held_back(a)])
 
 
 @app.post("/approvals/<aid>/done")

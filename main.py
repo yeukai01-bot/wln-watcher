@@ -168,7 +168,8 @@ def backlog_notice() -> None:
     """If approved articles from earlier days are still unpublished (computer was off), say so."""
     try:
         today = datetime.now(UK).strftime("%Y-%m-%d")
-        waiting = [a for a in Store().approvals("approved") if a.get("date", today) < today]
+        waiting = [a for a in Store().approvals("approved") if a.get("date", today) < today
+                   and a.get("not_before", "") <= today]  # not the ones he is keeping back
         if waiting:
             telegram.send_message(
                 "Still waiting to be published from earlier days (the publishing run may have missed them):\n"
