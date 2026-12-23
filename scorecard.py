@@ -211,8 +211,8 @@ def get(sid: str, email: str) -> tuple[dict, int]:
 
 
 def _email_html(name: str, body: str, stats: dict) -> str:
-    buttons = ('<a href="https://www.welllednetwork.com/cqc-interview-ready" style="display:inline-block;background:#d4a72c;'
-               'color:#1f3a5f;font-weight:bold;padding:11px 16px;border-radius:7px;text-decoration:none">See the CQC Interview Ready options</a>')
+    buttons = ('<a href="https://shor.by/inner-circle" style="display:inline-block;background:#d4a72c;'
+               'color:#1f3a5f;font-weight:bold;padding:11px 16px;border-radius:7px;text-decoration:none">Join Well-Led Inner Circle™</a>')
     return f"""<div style="font-family:Arial,Helvetica,sans-serif;max-width:640px;margin:0 auto;color:#1c2733">
 <div style="background:#1f3a5f;color:#fff;padding:18px 22px;border-radius:10px 10px 0 0">
 <div style="font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#d4a72c;font-weight:bold">Well-Led Network</div>
@@ -223,8 +223,9 @@ def _email_html(name: str, body: str, stats: dict) -> str:
 {body}
 <p style="margin-top:18px"><a href="{WHATSAPP}" style="color:#1f3a5f;font-weight:bold">Message Yeukai your score on WhatsApp</a> for one personal tip on your weakest area.</p>
 <div style="margin-top:20px;padding:18px;background:#f6f1e6;border-radius:10px">
-<div style="font-weight:bold;font-size:17px;margin-bottom:6px">Your next step: CQC Interview Ready</div>
-<div style="margin-bottom:12px">The full 45-minute practice interview, model answers and a written report. Plus and VIP add personal support from Yeukai.</div>
+<div style="font-weight:bold;font-size:17px;margin-bottom:6px">Your next step: Well-Led Inner Circle™</div>
+<div style="margin-bottom:12px">You've practised one interview. The harder part is keeping that judgement sharp once you're in post, when the weeks get busy.</div>
+<div style="margin-bottom:12px">Well-Led Inner Circle™ is where Registered Managers and care owners do that together. There are two live sessions a month, practical templates, and other care leaders working through the same questions.</div>
 {buttons}</div>
 <p style="font-size:12px;color:#6b7684;margin-top:18px">This is practice feedback, not a CQC decision. Practice questions are not CQC's own questions.</p>
 <p style="font-size:13px;margin-top:16px">Kind regards<br/>Yeukai Kajidori<br/>Founder, Well-Led Network<br/>Creator of the Well-Led and Safe Supported Living Framework<br/>
