@@ -28,6 +28,10 @@ assert c.crop_photo(pic(900, 600, exif=6)).size == (600, 600)
 for face in [(0, 0, .1, .1), (.9, .9, 1, 1), (.55, .1, .7, .4), (0, 0, 1, 1)]:
     s = c.crop_photo(pic(1200, 900), face).size; assert s[0] == s[1] <= 900, s
 
+for raw, want in [("Kevin Humphrys, CEO - Oakland Retirement Homes", "Kevin Humphrys"), ("Keith Hickson", "Keith Hickson"),
+                  ("Ann Smith-Jones (RN)", "Ann Smith-Jones"), ("Dr Ken Agoh | MD", "Dr Ken Agoh"), ("Al Ng - Director", "Al Ng")]:
+    assert p.card_name(raw) == want, p.card_name(raw)
+
 # episode number: next in line, or the guest's own if already published
 class R:
     content = ('<rss xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><item><title>Data with Keith Hickson</title>'

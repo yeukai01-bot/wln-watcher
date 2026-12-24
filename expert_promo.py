@@ -228,10 +228,16 @@ def episode_number(name: str) -> int | None:
         return None
 
 
+def card_name(name: str) -> str:
+    """Guests sometimes type their job title into the name box ('Kevin Humphrys, CEO - Oakland'). Name only."""
+    return re.split(r"\s*[,|(\u2013\u2014]|\s+-\s+", name.strip())[0].strip() or name
+
+
 def make_cards(name: str, role: str, texts: dict, photo: bytes | None, episode: int | None) -> tuple[bytes, bytes]:
     import ai
     import episode_card
 
+    name = card_name(name)
     face = ai.head_box(photo) if photo else None
     try:
         card1 = episode_card.episode_cover(name, role, texts.get("card_headline") or texts["card_topic"],
@@ -404,7 +410,7 @@ def run(store, send, app_id: int, test: bool = False, episode: int | None = None
     photo = _guest_file(items, "photo")
     if not photo:
         notes.append("no guest photo found (add attachments:read to the Clustdoc token), graphic made with their initials")
-    ep = episode or episode_number(name)
+    ep = episode or episode_number(card_name(name))
     card1, card2 = make_cards(name, role, texts, photo, ep)
     notes.append(f"artwork says Episode {ep}" + ("" if episode else " (worked out from the podcast feed)") if ep
                  else "episode number not known, artwork says Listen now")
