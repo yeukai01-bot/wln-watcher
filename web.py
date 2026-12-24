@@ -43,6 +43,8 @@ HELP = (
     "guests shows applications waiting for your decision.\n"
     "guest approve 123 or guest decline 123 decides one (123 is the Clustdoc number in the alert).\n"
     "recorded 123 after a session: posts, graphics, guest pack and write-up are all done for you.\n"
+    "Any recorded session that isn't on the podcast is reported every day until it is live. episodes shows them all; "
+    "episode skip lisa brown stops asking about one.\n"
     "When a guest books you get an alert; their Guest Brief (questions ready) comes the Tuesday before at 4pm.\n"
     "briefs lists booked sessions; brief 123 resends that guest's brief.\n"
     "waitlist shows the waiting list; waitlist add 123 / waitlist remove 123 change it. A guest who emails back "
@@ -179,6 +181,14 @@ def handle_text(text: str) -> str:
         ex = None
     if ex is not None:
         return ex
+    try:
+        import episode_watch
+
+        ew = episode_watch.handle(text, store)
+    except ImportError:
+        ew = None
+    if ew is not None:
+        return ew
     try:
         import expert_promo
 
@@ -1002,6 +1012,12 @@ def health():
         import expert_sessions
 
         expert_sessions.check_in_background(store, telegram.send_message)
+    except Exception:
+        pass
+    try:  # recorded Expert Sessions that are not on the podcast yet: asks daily until each one is live
+        import episode_watch
+
+        episode_watch.check_in_background(store, telegram.send_message)
     except Exception:
         pass
     try:  # Expert Session days (Wed 5pm, Thu 9am, Thu 5pm): reminders before and after each recording slot
