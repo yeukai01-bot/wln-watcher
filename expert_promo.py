@@ -442,8 +442,11 @@ def run(store, send, app_id: int, test: bool = False, episode: int | None = None
             notes.append(f"60-second video request {sent}")
         except Exception as exc:
             notes.append(f"testimonial step NOT added ({str(exc)[:100]})")
-    notes.append(_portal_pack(app_id, texts, when1, when2,
-                              [("expert-session.png", card1), ("three-takeaways.png", card2)]))
+    if test:  # a rehearsal never touches the guest's own portal
+        notes.append("promotion pack: ready, not added to the guest's portal in a test")
+    else:
+        notes.append(_portal_pack(app_id, texts, when1, when2,
+                                  [("expert-session.png", card1), ("three-takeaways.png", card2)]))
 
     today = now.strftime("%Y-%m-%d")
     if test:

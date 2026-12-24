@@ -47,7 +47,7 @@ class Resp:
 es._cd = lambda *a, **k: Resp(); es._items = lambda i: []; es._answers = lambda i: "answers"; es._token = lambda: "t"
 p._fields = lambda i: {}; p._pick = lambda f, *w: {"name": "Anita Astle", "job title": "Managing Director", "organisation name": "Wren Hall"}[w[0]]
 p._guest_file = lambda *a, **k: pic(900, 1200); p._send_photo = lambda png, cap: photos.append((png, cap))
-p._send_writeup = lambda *a: None; p._portal_pack = lambda *a, **k: "pack"
+p._send_writeup = lambda *a: None; p._portal_pack = lambda *a, **k: 1 / 0   # a test must never reach the guest
 ai.head_box = lambda b: (.3, .1, .7, .5)
 ai._ask = lambda *a, **k: ('{"card_topic":"T","card_headline":"Hold your rating","card_subtitle":"S","takeaways":["a","b","c"],"writeup_title":"W","writeup_markdown":"M"}')
 p.requests.get = lambda *a, **k: R()
