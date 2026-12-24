@@ -40,6 +40,36 @@ def _ask(system: str, user: str, max_tokens: int = 8000) -> str:
     return "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
 
 
+def head_box(photo: bytes) -> tuple | None:
+    """Where the person's head is in a photo, as fractions (left, top, right, bottom). None if unsure.
+    Used only to crop a guest's own photo so their face is never cut off; nobody is identified."""
+    import base64
+    import io
+
+    from PIL import Image, ImageOps
+
+    try:
+        im = Image.open(io.BytesIO(photo))
+        im.draft("RGB", (1000, 1000))
+        im = ImageOps.exif_transpose(im).convert("RGB")
+        im.thumbnail((1000, 1000))
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=85)
+        msg = client().messages.create(model=MODEL, max_tokens=2000, messages=[{"role": "user", "content": [
+            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                         "data": base64.b64encode(buf.getvalue()).decode()}},
+            {"type": "text", "text": "Give the box around the main person's whole head, from the top of the hair to "
+             "the chin, as fractions of the image width and height from 0 to 1. Return JSON only: "
+             '{"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0}'}]}])
+        j = _json("".join(getattr(b, "text", "") or "" for b in msg.content))
+        l, t, r, b = (float(j[k]) for k in ("left", "top", "right", "bottom"))
+        if 0 <= l < r <= 1 and 0 <= t < b <= 1 and (r - l) > 0.02 and (b - t) > 0.02:
+            return l, t, r, b
+    except Exception:
+        pass
+    return None
+
+
 def _json(text: str):
     """Pull the first JSON object or array out of a model reply."""
     m = re.search(r"```(?:json)?\s*(.*?)```", text, re.S)

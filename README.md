@@ -170,3 +170,13 @@ Trafft bookings; Trafft bookings that also appear in the calendar are skipped by
 
 Booking links (Oct 2026): Enrolment Call shor.by/enrolment-call, Free CQC Strategy Call shor.by/strategy-call,
 both on SAM.AI. The old Trafft links stay live until about April 2027 but go on nothing new.
+
+
+## Expert Sessions artwork (standing rule from Yeukai, 24 Dec 2026)
+Every episode cover and every Expert Sessions promotional graphic uses ONE design: his template in
+`assets/expert/episode-template.png`, drawn by `episode_card.py`. Never add a separate style.
+- `recorded <Clustdoc id>` makes the episode cover and the three-takeaways graphic. Add `ep 7` to set the number;
+  without it the number comes from the podcast feed. `recorded test <id>` rehearses and posts nothing.
+- Use the guest's real photo from Clustdoc. With no photo the card shows their initials and says so in Telegram.
+- Yeukai is always shown with an open collar, no tie. No prices on artwork.
+- Published covers are kept in `assets/expert/covers`. Check: `python3 test_episode_card.py`.

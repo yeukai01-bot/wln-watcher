@@ -51,8 +51,6 @@ TESTIMONIAL_TEXT = (
     "across the UK find you, and your session:\n" + TESTIMONIAL + "\n\n"
     "The page walks you through it: who you are, what you covered, a word about the Well-Led Network, and "
     "an invitation to watch your full session. One take is fine.")
-LOGO_URL = "https://ezycom.b-cdn.net/7/551/7cb67957e5cf/well-led-network-logo-2-mthontv1hmeh.png"
-FONT_URL = "https://github.com/google/fonts/raw/main/ofl/montserrat/Montserrat%5Bwght%5D.ttf"
 
 PROMO_DONE = "wln:expert_promo"        # hash app id -> summary
 ASKED = "wln:expert_asked"             # date key, once per Thursday
@@ -65,7 +63,6 @@ ACCOUNTS = {
     "threads": os.getenv("ADAPTLY_THREADS", "cmvbhnt6q000301p1kuydyd82"),
 }
 
-NAVY, GOLD, WHITE, SOFT = (14, 42, 74), (212, 168, 67), (255, 255, 255), (214, 224, 236)
 
 COPY_SYSTEM = """You write promotion for the Well-Led Network Expert Sessions: recorded 45-minute conversations
 between Yeukai Kajidori and a guest expert, for registered managers and care leaders in UK health and
@@ -131,6 +128,8 @@ PLATFORM RULES AND CALLS TO ACTION:
 
 Return JSON only with these keys:
 {"card_topic": "the session topic in at most 9 words",
+ "card_headline": "the cover headline: 4 to 8 words, a direct-response hook a care manager would stop for, true to the session, no full stop",
+ "card_subtitle": "one short benefit-driven line under the headline, at most 8 words, no full stop",
  "takeaways": ["three takeaways, each at most 12 words"],
  "linkedin_me": "...", "linkedin_page": "...", "facebook": "...", "instagram": "...", "threads": "...",
  "takeaways_linkedin_me": "...", "takeaways_linkedin_page": "...", "takeaways_facebook": "...",
@@ -206,168 +205,43 @@ def _guest_file(items: list[dict], word: str, log: list | None = None) -> bytes 
 
 
 # ---------------------------------------------------------------- graphics
-_font_cache: dict = {}
+# One design everywhere: Yeukai's Expert Sessions template (24 Dec 2026, standing). It lives in episode_card.py
+# and is used for the podcast episode cover and both promotional graphics. Do not draw a separate style here.
+FEED = "https://feed.pod.co/well-led-network-expert-sessions"
 
 
-def _font(size: int, bold: bool = False):
-    from PIL import ImageFont
+def episode_number(name: str) -> int | None:
+    """This guest's newest episode if it is already on the podcast, otherwise the next number in line."""
+    import xml.etree.ElementTree as ET
 
-    key = (size, bold)
-    if key in _font_cache:
-        return _font_cache[key]
-    path = "/tmp/montserrat.ttf"
     try:
-        if not os.path.exists(path):
-            r = requests.get(FONT_URL, timeout=30)
-            r.raise_for_status()
-            open(path, "wb").write(r.content)
-        f = ImageFont.truetype(path, size)
-        try:
-            f.set_variation_by_name("Bold" if bold else "Regular")
-        except Exception:
-            pass
+        r = requests.get(FEED, timeout=30)
+        r.raise_for_status()
+        ns = "{http://www.itunes.com/dtds/podcast-1.0.dtd}episode"
+        eps = [(int(i.findtext(ns)), i.findtext("title") or "") for i in ET.fromstring(r.content).iter("item")
+               if (i.findtext(ns) or "").strip().isdigit()]
+        if not eps:
+            return None
+        top_n, top_title = max(eps)
+        return top_n if name.lower() in top_title.lower() else top_n + 1
     except Exception:
-        f = ImageFont.load_default(size=size)
-    _font_cache[key] = f
-    return f
+        return None
 
 
-def _wrap(draw, text: str, font, width: int) -> list[str]:
-    words, lines, cur = text.split(), [], ""
-    for w in words:
-        t = (cur + " " + w).strip()
-        if draw.textlength(t, font=font) <= width:
-            cur = t
-        else:
-            if cur:
-                lines.append(cur)
-            cur = w
-    if cur:
-        lines.append(cur)
-    return lines
+def make_cards(name: str, role: str, texts: dict, photo: bytes | None, episode: int | None) -> tuple[bytes, bytes]:
+    import ai
+    import episode_card
 
-
-def _canvas():
-    from PIL import Image, ImageDraw
-
-    W, H = 1080, 1350
-    img = Image.new("RGB", (W, H), NAVY)
-    d = ImageDraw.Draw(img)
-    d.rectangle([0, 0, W, 14], fill=GOLD)
-    d.rectangle([0, H - 110, W, H], fill=(10, 30, 54))
-    d.text((W // 2, H - 55), "Find this expert in the Well-Led Business Services Marketplace", font=_font(28),
-           fill=SOFT, anchor="mm")
-    return img, d, W, H
-
-
-_logo_cache: list = []
-
-
-def _logo():
-    from PIL import Image
-
-    if not _logo_cache:
-        try:
-            logo = Image.open(io.BytesIO(requests.get(LOGO_URL, timeout=30).content)).convert("RGBA")
-            logo.thumbnail((360, 120))
-            pad = Image.new("RGBA", (logo.width + 40, logo.height + 24), (255, 255, 255, 255))
-            pad.paste(logo, (20, 12), logo)
-            _logo_cache.append(pad)
-        except Exception:
-            _logo_cache.append(None)
-    return _logo_cache[0]
-
-
-def _layout(blocks, W, H):
-    """blocks: list of (height, draw_fn(y)). Centres the whole stack between the top bar and the footer."""
-    top, bottom = 14, H - 110
-    total = sum(h for h, _ in blocks)
-    y = top + max(30, (bottom - top - total) // 2)
-    for h, fn in blocks:
-        fn(y)
-        y += h
-
-
-def _header_blocks(img, d, W, label: str):
-    logo = _logo()
-    blocks = []
-    if logo is not None:
-        blocks.append((logo.height + 40, lambda y: img.paste(logo, ((W - logo.width) // 2, y), logo)))
-    else:
-        blocks.append((80, lambda y: d.text((W // 2, y + 30), "The Well-Led Network", font=_font(48, True),
-                                            fill=WHITE, anchor="mm")))
-    blocks.append((80, lambda y: d.text((W // 2, y + 20), label.upper(), font=_font(34, True), fill=GOLD,
-                                        anchor="mm")))
-    return blocks
-
-
-def _text_block(d, W, text, font, colour, width, max_lines, lh, after=0):
-    lines = _wrap(d, text, font, width)[:max_lines]
-
-    def draw(y):
-        for i, line in enumerate(lines):
-            d.text((W // 2, y + i * lh + lh // 2), line, font=font, fill=colour, anchor="mm")
-    return (len(lines) * lh + after, draw)
-
-
-def announce_card(name: str, role: str, topic: str, photo: bytes | None) -> bytes:
-    from PIL import Image, ImageDraw, ImageOps
-
-    img, d, W, H = _canvas()
-    blocks = _header_blocks(img, d, W, "Expert Session")
-    size = 440
-    if photo:
-        try:
-            src = Image.open(io.BytesIO(photo)).convert("RGB")
-            # whole photo, slightly smaller than the circle, on a soft blurred copy: no cropped chins or heads
-            from PIL import ImageFilter
-            if src.width > src.height:  # landscape: trim the sides only, so the full head and chin stay in
-                src = ImageOps.fit(src, (src.height, src.height))
-            p = ImageOps.fit(src, (size, size)).filter(ImageFilter.GaussianBlur(20))
-            inner = ImageOps.contain(src, (int(size * 0.84), int(size * 0.84)))
-            p.paste(inner, ((size - inner.width) // 2, (size - inner.height) // 2))
-            mask = Image.new("L", (size, size), 0)
-            ImageDraw.Draw(mask).ellipse([0, 0, size, size], fill=255)
-            ring = Image.new("RGB", (size + 18, size + 18), GOLD)
-            rmask = Image.new("L", ring.size, 0)
-            ImageDraw.Draw(rmask).ellipse([0, 0, ring.width, ring.height], fill=255)
-
-            def draw_photo(y):
-                img.paste(ring, ((W - ring.width) // 2, y), rmask)
-                img.paste(p, ((W - size) // 2, y + 9), mask)
-            blocks.append((size + 18 + 40, draw_photo))
-        except Exception:
-            pass
-    blocks.append(_text_block(d, W, name, _font(68, True), WHITE, 960, 2, 80, 4))
-    blocks.append(_text_block(d, W, role, _font(34), SOFT, 900, 2, 46, 26))
-    blocks.append((44, lambda y: d.line([W // 2 - 90, y + 10, W // 2 + 90, y + 10], fill=GOLD, width=5)))
-    blocks.append(_text_block(d, W, topic, _font(56, True), WHITE, 940, 3, 70))
-    _layout(blocks, W, H)
-    buf = io.BytesIO()
-    img.save(buf, "PNG", optimize=True)
-    return buf.getvalue()
-
-
-def takeaways_card(name: str, topic: str, takeaways: list[str]) -> bytes:
-    img, d, W, H = _canvas()
-    blocks = _header_blocks(img, d, W, "Three takeaways")
-    blocks.append(_text_block(d, W, topic, _font(54, True), WHITE, 960, 3, 68, 6))
-    blocks.append(_text_block(d, W, f"with {name}", _font(36), SOFT, 900, 1, 48, 50))
-    f = _font(44)
-    for i, t in enumerate(takeaways[:3], 1):
-        lines = _wrap(d, t, f, 760)[:3]
-        h = max(96, len(lines) * 58) + 46
-
-        def draw(y, i=i, lines=lines):
-            d.ellipse([90, y, 172, y + 82], fill=GOLD)
-            d.text((131, y + 41), str(i), font=_font(46, True), fill=NAVY, anchor="mm")
-            for j, line in enumerate(lines):
-                d.text((205, y + 12 + j * 58), line, font=f, fill=WHITE)
-        blocks.append((h, draw))
-    _layout(blocks, W, H)
-    buf = io.BytesIO()
-    img.save(buf, "PNG", optimize=True)
-    return buf.getvalue()
+    face = ai.head_box(photo) if photo else None
+    try:
+        card1 = episode_card.episode_cover(name, role, texts.get("card_headline") or texts["card_topic"],
+                                           texts.get("card_subtitle", ""), episode, photo, face)
+        card2 = episode_card.takeaways_cover(name, role, texts["takeaways"], photo, face)
+    except OSError:  # the guest's file is not a readable image: same design with their initials
+        card1 = episode_card.episode_cover(name, role, texts.get("card_headline") or texts["card_topic"],
+                                           texts.get("card_subtitle", ""), episode)
+        card2 = episode_card.takeaways_cover(name, role, texts["takeaways"])
+    return card1, card2
 
 
 # ---------------------------------------------------------------- AdaptlyPost
@@ -498,7 +372,7 @@ def _next_at(base: datetime, days: int, hh: int, mm: int) -> datetime:
     return (base + timedelta(days=days)).replace(hour=hh, minute=mm, second=0, microsecond=0)
 
 
-def run(store, send, app_id: int, test: bool = False) -> str:
+def run(store, send, app_id: int, test: bool = False, episode: int | None = None) -> str:
     """test=True: a full rehearsal that posts nothing, moves no stages and publishes nothing."""
     import ai
 
@@ -529,10 +403,12 @@ def run(store, send, app_id: int, test: bool = False) -> str:
 
     photo = _guest_file(items, "photo")
     if not photo:
-        notes.append("no guest photo found (add attachments:read to the Clustdoc token), graphic made without it")
-    card1 = announce_card(name, role, texts["card_topic"], photo)
-    card2 = takeaways_card(name, texts["card_topic"], texts["takeaways"])
-    _send_photo(card1, f"Expert Session graphic 1 of 2: {name}")
+        notes.append("no guest photo found (add attachments:read to the Clustdoc token), graphic made with their initials")
+    ep = episode or episode_number(name)
+    card1, card2 = make_cards(name, role, texts, photo, ep)
+    notes.append(f"artwork says Episode {ep}" + ("" if episode else " (worked out from the podcast feed)") if ep
+                 else "episode number not known, artwork says Listen now")
+    _send_photo(card1, f"Expert Session graphic 1 of 2: {name}. This is also the podcast episode cover.")
     _send_photo(card2, "Graphic 2 of 2: three takeaways")
 
     now = datetime.now(UK)
@@ -675,26 +551,26 @@ def thursday_prompt(store, send) -> None:
 
 
 def handle(text: str, store, send) -> str | None:
-    t = re.match(r"^recorded\s+test\s+(\d+)$", text.strip().lower())
+    t = re.match(r"^recorded\s+test\s+(\d+)(?:\s+ep(?:isode)?\s*(\d+))?$", text.strip().lower())
     if t:
-        app_id = int(t.group(1))
-        threading.Thread(target=lambda: _safe(store, send, app_id, True), daemon=True).start()
+        app_id, ep = int(t.group(1)), int(t.group(2) or 0) or None
+        threading.Thread(target=lambda: _safe(store, send, app_id, True, ep), daemon=True).start()
         return (f"Test run for {app_id}: writing the posts, graphics and write-up now. Nothing will be posted "
                 "or published; you'll get everything here in a few minutes.")
-    m = re.match(r"^recorded\s+(\d+)$", text.strip().lower())
+    m = re.match(r"^recorded\s+(\d+)(?:\s+ep(?:isode)?\s*(\d+))?$", text.strip().lower())
     if not m:
         return None
-    app_id = int(m.group(1))
+    app_id, ep = int(m.group(1)), int(m.group(2) or 0) or None
     if store.r and store.r.hexists(PROMO_DONE, str(app_id)):
         return f"{app_id} has already been promoted. Nothing done."
     if not es._token():
         return "CLUSTDOC_API_TOKEN isn't set in Render."
-    threading.Thread(target=lambda: _safe(store, send, app_id), daemon=True).start()
+    threading.Thread(target=lambda: _safe(store, send, app_id, False, ep), daemon=True).start()
     return f"On it. Writing the posts and designing the graphics for {app_id} now; you'll get them here in a few minutes."
 
 
-def _safe(store, send, app_id: int, test: bool = False) -> None:
+def _safe(store, send, app_id: int, test: bool = False, episode: int | None = None) -> None:
     try:
-        run(store, send, app_id, test)
+        run(store, send, app_id, test, episode)
     except Exception as exc:
         send(f"Expert Session promotion for {app_id} hit a problem: {type(exc).__name__}: {str(exc)[:300]}")
