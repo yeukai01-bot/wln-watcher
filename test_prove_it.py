@@ -28,22 +28,24 @@ def rb(m, path, b=None):
 registrants._brevo = rb
 st = Store()
 base = {"id": "a" * 36, "event": "start", "name": "Ada", "email": "ada@care.co.uk", "optin": True, "src": "signature"}
-fin = {**base, "event": "finish", "scores": [1, 0, 0, 1, 2, 1, 2, 1, 1, 0], "role": "Registered Manager", "type": "Homecare",
+fin = {**base, "v": 2, "event": "finish", "scores": [1, 0, 0, 1, 2, 1, 2, 1, 1, 0], "role": "Registered Manager", "type": "Homecare",
        "rating": "Requires Improvement", "want": 1, "tried": [1, 4], "help": 2, "message": "=HELP <b>us</b>"}
 assert p.handle(st, base, tg.append)[1] == 200 and not tg
 assert p.handle(st, fin, tg.append) == ({"ok": True}, 200)
-assert "PRIORITY: New assessment, 45 out of 100" in tg[0] and "10. Would the service" in tg[0] and "Came from: signature" in tg[0]
+assert "PRIORITY: New assessment, 45 out of 100" in tg[0] and "10. Would standards slip" in tg[0] and "3. Do the same issues keep coming back in your audits?\n   Yes, or not sure" in tg[0] and "Came from: signature" in tg[0]
 assert "&lt;b&gt;" in mails[0]["htmlContent"] and mails[0]["replyTo"]["email"] == "ada@care.co.uk"
 assert contacts[0]["listIds"] == [9]
 assert p.handle(st, fin, tg.append)[0].get("repeat") and len(tg) == 1
 p.handle(st, {**fin, "id": "b" * 36, "optin": False}, tg.append); assert len(contacts) == 1 and len(tg) == 2
 t = p.handle(st, {**fin, "id": "c" * 36, "email": "t@example.com"}, tg.append); assert tg[-1].startswith("TEST: ") and t[0]["detail"]["brevo"].startswith("skipped")
+p.handle(st, {**fin, "id": "e" * 36, "role": "Deputy or senior"}, tg.append); assert "Share with their director" in tg[-1] and "PRIORITY" not in tg[-1]
+p.handle(st, {**fin, "id": "f" * 36, "v": 1}, tg.append); assert "3. Do you check that completed actions actually worked?\n   No, or not sure" in tg[-1]
 for bad in ({**fin, "scores": [9] * 10}, {**fin, "scores": [1]}, {**fin, "email": "x"}, {**fin, "website": "spam"}, None, [], {**fin, "id": "1"}):
     assert p.handle(st, bad, tg.append)[1] == 400
 def boom(*a): raise RuntimeError
 briefing._brevo = boom
 assert p.handle(st, {**fin, "id": "d" * 36}, tg.append)[1] == 200 and "Please check: email failed" in tg[-1]
-assert "2 started" not in p.command("assessments", st, None) and "3 finished" in p.command("assessments", st, None)
+assert "2 started" not in p.command("assessments", st, None) and "5 finished" in p.command("assessments", st, None)
 p.command("assessments csv", st, lambda *a: docs.append(a)); assert "'=HELP" in docs[0][1]
 assert p.command("queue", st, None) is None
 print("ok")

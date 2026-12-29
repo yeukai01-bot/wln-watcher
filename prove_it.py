@@ -35,15 +35,22 @@ ATTRS = ("PROVEIT_SCORE", "PROVEIT_RATING", "PROVEIT_HELP", "PROVEIT_ROUTE", "PR
 QUESTIONS = [
     ("Oversight", "Could you name your service's top three risks today, each with an owner?"),
     ("Evidence", "Does your latest audit show what changed as a result?"),
-    ("Oversight", "Do you check that completed actions actually worked?"),
+    ("Oversight", "Do the same issues keep coming back in your audits?"),
     ("Evidence", "Do your care plans match the care being given this week?"),
     ("Everyday practice", "Is competence checked in practice before staff are allocated to someone?"),
-    ("Everyday practice", "Do your supervision records show what staff now do differently?"),
+    ("Everyday practice", "Do supervisions sometimes end without one agreed change to follow up?"),
     ("Everyday practice", "Could any team member explain how to raise a safeguarding concern?"),
     ("Oversight", "Do you look for patterns across incidents and complaints?"),
     ("Evidence", "Can you show what changed because of feedback from people you support?"),
-    ("Oversight", "Would the service run to the same standard if you were away for two weeks?"),
+    ("Oversight", "Would standards slip if you were away for two weeks?"),
 ]
+# Version 1 (29 Dec 2026, first two hours) asked these three the other way round.
+V1 = {2: "Do you check that completed actions actually worked?",
+      5: "Do your supervision records show what staff now do differently?",
+      9: "Would the service run to the same standard if you were away for two weeks?"}
+REVERSED = {2, 5, 9}            # version 2: "Yes" is the bad answer, so No scores 2
+REV_ANSWER = {2: "No", 1: "Sometimes", 0: "Yes, or not sure"}
+DECIDES = {"Registered Manager", "Nominated Individual", "Owner or director"}
 AREAS = ("Oversight", "Evidence", "Everyday practice")
 ANSWER = {2: "Yes", 1: "Partly", 0: "No, or not sure"}
 WANT = ["Feel ready if CQC calls", "Move from Requires Improvement to Good", "Protect the good rating we have",
@@ -51,7 +58,15 @@ WANT = ["Feel ready if CQC calls", "Move from Requires Improvement to Good", "Pr
 TRIED = ["Buying policies or templates", "More audits", "Staff training", "A mock inspection or consultant",
          "Doing it all myself", "Nothing yet"]
 HELP = ["Tools I can use myself", "A group with live sessions", "One-to-one support for my service"]
-ROUTES = {"A": "Strategy Call (RI to Good)", "B": "Readiness Consultation", "C": "Well-Led Inner Circle"}
+ROUTES = {"A": "Strategy Call (RI to Good)", "B": "Readiness Consultation", "C": "Well-Led Inner Circle",
+          "E": "Share with their director, plus the WhatsApp group"}
+
+
+def answers(r: dict) -> list[tuple[str, str]]:
+    """The ten scored questions with the words this person saw and chose."""
+    v1 = r.get("v", 1) == 1
+    return [((V1.get(i, q) if v1 else q), (REV_ANSWER if i in REVERSED and not v1 else ANSWER)[r["scores"][i]])
+            for i, (_, q) in enumerate(QUESTIONS)]
 
 
 def _clean(v, n: int) -> str:
@@ -82,7 +97,7 @@ def parse(p: dict) -> dict | None:
     a = p.get("scores")
     if not isinstance(a, list) or len(a) != 10 or any(type(x) is not int or x not in (0, 1, 2) for x in a):
         return None
-    rec["scores"], rec["score"] = a, sum(a) * 5
+    rec["scores"], rec["score"], rec["v"] = a, sum(a) * 5, 2 if p.get("v") == 2 else 1
     rec["areas"] = {}
     for area in AREAS:
         got = [a[i] for i, q in enumerate(QUESTIONS) if q[0] == area]
@@ -91,8 +106,11 @@ def parse(p: dict) -> dict | None:
                want=_pick(WANT, p.get("want")), help=_pick(HELP, p.get("help")), message=_clean(p.get("message"), 1000))
     tried = p.get("tried") if isinstance(p.get("tried"), list) else []
     rec["tried"] = [t for t in (_pick(TRIED, i) for i in tried[:6]) if t]
-    rec["route"] = ("A" if rec["rating"] in ("Requires Improvement", "Inadequate")
-                    else "B" if rec["help"] == HELP[2] else "C")
+    below = rec["rating"] in ("Requires Improvement", "Inadequate")
+    if below or rec["help"] == HELP[2]:
+        rec["route"] = "E" if rec["role"] not in DECIDES else "A" if below else "B"
+    else:
+        rec["route"] = "C"
     return rec
 
 
@@ -105,7 +123,7 @@ def as_text(r: dict) -> str:
              f"Sent to: {ROUTES[r['route']]}", f"Came from: {r['source']}",
              f"Marketing emails: {'yes' if r['optin'] else 'no, personal reply only'}", "",
              ", ".join(f"{k} {v}%" for k, v in r["areas"].items()), ""]
-    lines += [f"{i + 1}. {q}\n   {ANSWER[r['scores'][i]]}" for i, (_, q) in enumerate(QUESTIONS)]
+    lines += [f"{i}. {q}\n   {a}" for i, (q, a) in enumerate(answers(r), 1)]
     return "\n".join(lines)
 
 
@@ -225,11 +243,11 @@ def command(text: str, store, send_document) -> str | None:
         f = io.StringIO()
         w = csv.writer(f)
         w.writerow(["Date", "Name", "Email", "Role", "Service", "Rating", "Score", *AREAS, "Wants most", "Already tried",
-                    "Help wanted", "Message", "Sent to", "Came from", "Marketing opt-in", *[q for _, q in QUESTIONS]])
+                    "Help wanted", "Message", "Sent to", "Came from", "Marketing opt-in", *[f"Question {i}" for i in range(1, 11)]])
         for r in done:
             w.writerow([_cell(x) for x in [r["at"][:16].replace("T", " "), r["name"], r["email"], r["role"], r["type"], r["rating"],
                         r["score"], *[r["areas"][a] for a in AREAS], r["want"], ", ".join(r["tried"]), r["help"], r["message"],
-                        ROUTES[r["route"]], r["source"], "yes" if r["optin"] else "no", *[ANSWER[x] for x in r["scores"]]]])
+                        ROUTES[r["route"]], r["source"], "yes" if r["optin"] else "no", *[f"{q} {a}" for q, a in answers(r)]]])
         send_document("assessment-leads.csv", f.getvalue(), "Every finished assessment")
         return f"Sent: {len(done)} finished assessments."
     since = (datetime.now(UK) - timedelta(days=7)).isoformat()

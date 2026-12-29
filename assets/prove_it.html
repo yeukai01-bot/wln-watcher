@@ -34,6 +34,9 @@ header.top .in{display:flex;gap:14px;align-items:center}
 <section id="home">
 <style>
 .hero ul{list-style:none;padding:0;margin:0 0 22px;display:grid;gap:9px}.hero li{padding-left:22px;position:relative}.hero li::before{content:"";position:absolute;left:0;top:.5em;width:10px;height:10px;background:var(--gold);transform:rotate(45deg)}
+.pick b{display:block;font-size:19px;margin-bottom:10px}.pick .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:520px}.pick .btn{padding:14px 12px}
+.faq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px clamp(24px,4vw,56px)}
+@media(max-width:680px){.faq{grid-template-columns:minmax(0,1fr)}}
 .fact{color:#d6dee8;font-size:16px;margin:14px 0 0}
 .dialbox{background:var(--cream);color:var(--ink);border-radius:10px;padding:22px 24px 18px}
 .dial{display:block;width:100%;max-width:360px;margin:auto}
@@ -48,7 +51,7 @@ header.top .in{display:flex;gap:14px;align-items:center}
 <p>You know those managers who stay calm when CQC calls? It's not luck, and it's not a bigger folder. They already know where their gaps are.</p>
 <p>In three minutes, find out where yours are. This free assessment measures three things and helps you improve them:</p>
 <ul><li>your oversight</li><li>your evidence</li><li>your team's everyday practice</li></ul>
-<button class="btn" data-start>Start the assessment</button>
+<div class="pick" data-pick></div>
 <p class="fact">15 questions. About three minutes. Free, with your results straight away.</p>
 </div><div class="dialbox"><div data-dial="55"></div><div class="bars" data-bars="75,33,50"></div><p class="cap">Example result. Yours will show your own score and your first three actions.</p></div></div></div>
 
@@ -56,17 +59,21 @@ header.top .in{display:flex;gap:14px;align-items:center}
 <p>Good care and good evidence are not always the same thing. Your assessment looks at both.</p>
 <div class="meas"><div><h3>Oversight</h3><p>Whether leaders can name the risks, spot the patterns and check that actions worked.</p></div><div><h3>Evidence</h3><p>Whether your audits, care plans and feedback show what changed for people.</p></div><div><h3>Everyday practice</h3><p>Whether your team works to the same standard on every shift, including when you're away.</p></div></div></div></div>
 
-<div class="band cream"><div class="in two"><div><h2>Paper is not practice</h2>
+<div class="band cream"><div class="in two"><div><h2>If it matters, put it on the rota</h2>
 <p>Most people in our sector say that if the audits are done, you're ready. In my experience, that's only half of it.</p>
-<p>When I was a Registered Manager, audits happened on the second Friday of the month. The Friday after was for accountability: what did we find, who is fixing it, and did it work? The second Friday gave us the paperwork. The one after gave us the improvement.</p>
-<p>That's what these questions test.</p></div>
+<p>When I was a Registered Manager, audits had their day: the second Friday of the month. So did accountability, the Friday after. What did we find? Who is fixing it? Did it work?</p>
+<p>That second meeting is the one busy services lose first. It's also what these questions look for.</p></div>
 <div><h3>Yeukai Kajidori</h3><p>Founder of the Well-Led Network. Twenty-three years in UK health and social care, including fifteen as a CQC Registered Manager.</p>
 <h3>Why well-led?</h3><p>CQC's State of Care 2025/26 reviewed 6,294 published adult social care inspection ratings. Well-led was the area that most needed to improve. <a href="https://www.gov.uk/government/publications/state-of-health-and-adult-social-care-in-england-2025-to-2026" target="_blank" rel="noopener">Read the CQC report</a></p></div></div></div>
 
-<div class="band navy"><div class="in"><h2>Start with 15 questions</h2><p>It takes about three minutes and it's free. You'll get your score, your first three actions and a recommended next step straight away.</p>
-<button class="btn" data-start>Start the assessment</button>
-<p style="margin:14px 0 0"><button class="plain" data-go="D">Not registered with CQC yet? Go here instead</button></p>
-<p class="fact">This is Yeukai's own self-assessment tool. It is not a CQC score, and it can't predict a rating.</p></div></div>
+<div class="band"><div class="in"><h2>Before you start</h2><div class="faq">
+<div><h3>What if I get a low score?</h3><p>Then you've found your gaps before anyone else did. You'll also have three things to start on this week.</p></div>
+<div><h3>Do I need anything in front of me?</h3><p>No. Answer from what you know today. If you're not sure, choose that. Not being sure tells you something too.</p></div>
+<div><h3>Who sees my answers?</h3><p>You and Yeukai. They are not shared with CQC, and we never sell them.</p></div>
+<div><h3>Is this a CQC score?</h3><p>No. It's Yeukai's own self-assessment tool, and it can't predict a rating.</p></div></div></div></div>
+<div class="band navy"><div class="in"><h2>Find your gaps while you still have time to fix them</h2><p>15 questions. About three minutes. Free. You'll get your score, your first three actions and your next step straight away.</p>
+<div class="pick" data-pick></div>
+<p style="margin:22px 0 0">P.S. If you only do one thing today, answer the first question: could you name your service's top three risks, each with an owner? If you had to stop and think, the other 14 are worth three minutes.</p></div></div>
 </section>
 
 <section id="details" class="band cream" hidden>
@@ -77,11 +84,12 @@ header.top .in{display:flex;gap:14px;align-items:center}
 .chk{display:flex;gap:12px;align-items:flex-start;margin:0 0 20px}.chk input{width:24px;height:24px;flex:none;margin:1px 0 0;accent-color:var(--navy)}
 .err{color:#a32012;font-weight:600;min-height:1.5em;margin:0 0 8px}
 </style>
-<form class="narrow" id="dform" novalidate><h2 tabindex="-1">Where should your results go?</h2><p>Your results appear on screen as soon as you finish. Yeukai also receives your details and answers, so he can reply personally if he can help.</p>
+<form class="narrow" id="dform" novalidate><h2 tabindex="-1">Who are these results for?</h2><p>Your results appear on screen as soon as you finish. Yeukai also receives your details and answers, so he can reply personally if he can help.</p>
 <label class="f"><span>First name</span><input id="fname" autocomplete="given-name"></label>
 <label class="f"><span>Work email</span><input id="email" type="email" autocomplete="email"></label>
+<label class="f"><span>Your role</span><select id="role"><option value="">Please choose</option><option>Registered Manager</option><option>Nominated Individual</option><option>Owner or director</option><option>Deputy or senior</option><option>Quality or compliance lead</option><option>Other</option></select></label>
 <label class="chk"><input type="checkbox" id="optin"><span>Yes, send me practical tips and offers from the Well-Led Network by email. I can unsubscribe at any time. (Optional)</span></label>
-<input id="website" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px"><p class="err" id="derr" role="alert"></p><button class="btn">Go to question 1</button><p style="margin-top:14px"><button type="button" class="plain" data-priv>How we use your information</button></p><div id="priv" hidden><p>The Kajidori Collective Ltd, trading as the Well-Led Network (company number 17556769), looks after this information. We collect your name, work email, answers and the link you came from.</p><p>We use them to show your results, understand what care services need and contact you about your answers. We rely on our legitimate interest in replying to people who use our tools. We only send marketing emails if you tick the box.</p><p>Our service providers store and deliver it for us: Render, Brevo, Google and Telegram. Some may process it outside the UK. We never sell it. We keep it for up to 12 months unless you become a client or ask us to delete it sooner.</p><p>To see, correct or delete your information, or to object, email kajidoricollective@gmail.com. You can also complain to the Information Commissioner's Office at <a href="https://ico.org.uk" target="_blank" rel="noopener">ico.org.uk</a>.</p></div></form></section>
+<input id="website" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px"><p class="err" id="derr" role="alert"></p><button class="btn">Go to question 1</button><p style="margin-top:14px"><button type="button" class="plain" data-priv>How we use your information</button></p><div id="priv" hidden><p>The Kajidori Collective Ltd, trading as the Well-Led Network (company number 17556769), looks after this information. We collect your name, work email, role, answers and the link you came from.</p><p>We use them to show your results, understand what care services need and contact you about your answers. We rely on our legitimate interest in replying to people who use our tools. We only send marketing emails if you tick the box.</p><p>Our service providers store and deliver it for us: Render, Brevo, Google and Telegram. Some may process it outside the UK. We never sell it. We keep it for up to 12 months unless you become a client or ask us to delete it sooner.</p><p>To see, correct or delete your information, or to object, email kajidoricollective@gmail.com. You can also complain to the Information Commissioner's Office at <a href="https://ico.org.uk" target="_blank" rel="noopener">ico.org.uk</a>.</p></div></form></section>
 
 <section id="quiz" class="band cream" hidden>
 <style>
@@ -118,17 +126,17 @@ const AREAS=['Oversight','Evidence','Everyday practice'];
 const S=[
 {a:0,q:"Could you name your service's top three risks today, each with an owner?",g:"Your top risks need names beside them",d:"Write down the three things most likely to harm someone or stop the service running. Give each one owner and one review date this week."},
 {a:1,q:"Does your latest audit show what changed as a result?",g:"Your audits need to show what changed",d:"Take your most recent audit. Beside each finding, add what was done, by whom, and what is different now."},
-{a:0,q:"Do you check that completed actions actually worked?",g:"Closed actions need a second look",d:"Pick three actions closed in the last two months. Go and see whether the problem has stayed fixed, and record what you found."},
+{a:0,rev:1,q:"Do the same issues keep coming back in your audits?",g:"The same issues may be coming back",d:"Pick three actions closed in the last two months. Go and see whether the problem has stayed fixed, and record what you found."},
 {a:1,q:"Do your care plans match the care being given this week?",g:"Care plans and daily care may not match",d:"Choose two people. Compare the plan with this week's notes, then ask the person and a staff member what really happens."},
 {a:2,q:"Is competence checked in practice before staff are allocated to someone?",g:"Competence needs checking before allocation",d:"List the tasks that need sign-off, such as medicines or epilepsy support. Check that everyone on this week's rota has been observed doing them."},
-{a:2,q:"Do your supervision records show what staff now do differently?",g:"Supervision needs to lead to a change",d:"At your next three supervisions, agree one change in practice and write down how you'll check it."},
+{a:2,rev:1,q:"Do supervisions sometimes end without one agreed change to follow up?",g:"Supervision needs to lead to a change",d:"At your next three supervisions, agree one change in practice and write down how you'll check it."},
 {a:2,q:"Could any team member explain how to raise a safeguarding concern?",g:"Safeguarding knowledge needs testing",d:"Ask three people on different shifts what they would do, who they would tell and what they would do if nobody acted."},
 {a:0,q:"Do you look for patterns across incidents and complaints?",g:"Patterns may be going unseen",d:"Put the last three months of incidents and complaints on one page. Look for the same person, place, time or staff team."},
 {a:1,q:"Can you show what changed because of feedback from people you support?",g:"Feedback needs a visible result",d:"Find one thing a person or relative told you recently. Record what you did, and tell them."},
-{a:0,q:"Would the service run to the same standard if you were away for two weeks?",g:"Too much may depend on you",d:"List what only you do. Hand one of those jobs over this week, with a written guide and a named deputy."}];
+{a:0,rev:1,q:"Would standards slip if you were away for two weeks?",g:"Too much may depend on you",d:"List what only you do. Hand one of those jobs over this week, with a written guide and a named deputy."}];
 const RATE=['Outstanding','Good','Requires Improvement','Inadequate','Registered, not yet rated'];
 const M=[
-{k:'now',q:'Which best describes your current situation?',sel:[['role','Your role',['Registered Manager','Nominated Individual','Owner or director','Deputy or senior','Quality or compliance lead','Other']],['type','Type of service',['Homecare','Supported living','Care home','Another type of service']],['rating','Current CQC rating',RATE]]},
+{k:'rating',q:'What is your current CQC rating?',o:RATE},
 {k:'want',q:'What outcome do you want most in the next 90 days?',o:["Feel ready if CQC calls","Move from Requires Improvement to Good","Protect the good rating we have","A service that relies on me less","A stronger base for growth"]},
 {k:'tried',q:"What have you tried that hasn't given you the result you wanted?",multi:1,o:["Buying policies or templates","More audits","Staff training","A mock inspection or consultant","Doing it all myself","Nothing yet"]},
 {k:'help',q:'Which kind of help would suit you best?',o:["Tools I can use myself","A group with live sessions","One-to-one support for my service"]},
@@ -137,7 +145,7 @@ const N=15; let st={view:'home',i:0,ans:{}};
 let id='';const src=new URLSearchParams(location.search).get('src')||'';
 const post=async(event,extra={},tries=3)=>{const body=JSON.stringify({id,event,src,name:$('fname').value.trim(),email:$('email').value.trim(),optin:$('optin').checked,website:$('website').value,...extra});
  for(let n=0;n<tries;n++){try{const r=await fetch('/prove-it/submit',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true});if(r.ok)return true;if(r.status<500)return false}catch{}await new Promise(x=>setTimeout(x,1500*(n+1)))}return false};
-const finish=()=>post('finish',{scores:S.map((_,i)=>st.ans[i]??0),...st.ans[10],want:st.ans[11],tried:st.ans[12],help:st.ans[13],message:st.ans[14]||''});
+const finish=()=>post('finish',{v:2,scores:S.map((_,i)=>st.ans[i]??0),type:st.type,role:$('role').value,rating:RATE[st.ans[10]],want:st.ans[11],tried:st.ans[12],help:st.ans[13],message:st.ans[14]||''});
 
 const dial=n=>{const p=(r,v)=>{const t=Math.PI*(1-v/100);return (150+r*Math.cos(t)).toFixed(1)+' '+(150-r*Math.sin(t)).toFixed(1)},
  arc=(x,y,c)=>`<path d="M${p(115,x)}A115 115 0 0 1 ${p(115,y)}" fill="none" stroke="${c}" stroke-width="26"/>`;
@@ -148,12 +156,11 @@ function show(v){st.view=v;for(const s of ['home','details','quiz','result','not
  if(v==='quiz')drawQ();if(v==='result')drawR();scrollTo(0,0);const h=$(v).querySelector('[tabindex="-1"]');if(h&&v!=='home')h.focus({preventScroll:true})}
 
 function drawQ(){const i=st.i,s=S[i],m=M[i-10],a=st.ans[i];
- let h=`<div>Question ${i+1} of ${N}</div><div class="prog"><b style="width:${Math.round(i/N*100)}%"></b></div><h2 tabindex="-1">${s?s.q:m.q}</h2>`;
- if(s)h+=`<div class="opts">${[['Yes, and I could show it',2],['Partly',1],['No, or not sure',0]].map(([t,v])=>`<button class="opt" data-v="${v}" aria-pressed="${a===v}">${t}</button>`).join('')}</div>`;
- else if(m.sel)h+=m.sel.map(([k,l,o])=>`<label class="f"><span>${l}</span><select id="s_${k}"><option value="">Please choose</option>${o.map(x=>`<option${a?.[k]===x?' selected':''}>${x}</option>`).join('')}</select></label>`).join('');
+ let h=`${i===10?'<p><b>Your score is ready.</b> Five quick questions, so your next step fits your service.</p>':''}<div>Question ${i+1} of ${N}</div><div class="prog"><b style="width:${Math.round(i/N*100)}%"></b></div><h2 tabindex="-1">${s?s.q:m.q}</h2>`;
+ if(s)h+=`<div class="opts">${(s.rev?[['Yes, or not sure',0],['Sometimes',1],['No',2]]:[['Yes, and I could show it',2],['Partly',1],['No, or not sure',0]]).map(([t,v])=>`<button class="opt" data-v="${v}" aria-pressed="${a===v}">${t}</button>`).join('')}</div>`;
  else if(m.o)h+=(m.multi?'<p>Choose all that apply.</p>':'')+`<div class="opts">${m.o.map((t,v)=>`<button class="opt" data-v="${v}" aria-pressed="${m.multi?!!a?.includes(v):a===v}">${t}</button>`).join('')}</div>`;
  else h+=`<p>This is optional. Please don't include names or details of people you support.</p><label class="f"><span>Your message</span><textarea id="s_else" rows="5" maxlength="1000">${esc(a||'')}</textarea></label>`;
- const cont=m&&(m.sel||m.multi||m.text);
+ const cont=m&&(m.multi||m.text);
  h+=`<p class="err" id="qerr" role="alert"></p><div class="nav"><button class="plain" data-back>Back</button>${cont?`<button class="btn" data-next>${i===14?'See my results':'Next question'}</button>`:''}</div>`;
  $('qbox').innerHTML=h}
 function step(d){st.i+=d;if(st.i<0){st.i=0;return show('details')}if(st.i>=N){st.i=N-1;show('result');finish();return}show('quiz')}
@@ -162,26 +169,38 @@ const pct=(get,max)=>Math.round(get/max*100);
 function calc(){const v=S.map((_,i)=>st.ans[i]??0),n=pct(v.reduce((a,b)=>a+b,0),20);
  const ar=AREAS.map((_,k)=>{const x=v.filter((_,i)=>S[i].a===k);return pct(x.reduce((a,b)=>a+b,0),x.length*2)});
  const low=S.map((s,i)=>({...s,v:v[i],i})).filter(s=>s.v<2).sort((a,b)=>a.v-b.v||a.i-b.i).slice(0,3);
- const r=st.ans[10]?.rating,route=r==='Requires Improvement'||r==='Inadequate'?'A':st.ans[13]===2?'B':'C';return{n,ar,low,route}}
+ const r=RATE[st.ans[10]],low3=r==='Requires Improvement'||r==='Inadequate',decides=DECIDES.includes($('role').value),one=st.ans[13]===2;
+ return{n,ar,low,route:low3||one?(decides?(low3?'A':'B'):'E'):'C'}}
+const DECIDES=['Registered Manager','Nominated Individual','Owner or director'];
+const WA='<a href="https://shor.by/wln-whatsapp" target="_blank" rel="noopener">Join the free WhatsApp group</a>';
+const PROOF={'Homecare':"I was Registered Manager of a two-branch homecare agency delivering around 3,000 hours of care a week, rated Good by CQC. I know how hard it is to be sure of care you're not in the room to see.",
+'Supported living':"I grew a mental health supported living provider from one site to five services in two years. I know how quickly standards can drift between addresses."};
+const FIT={A:"In a consulting role, I also took a service from a local authority embargo to Green. A difficult report is somewhere to start from, not the end.",
+B:"You want someone looking at your own service, and that's the work I do most closely with leaders.",
+C:"You want to do the work yourself with the right tools, and plenty of good leaders do exactly that.",
+E:"You can see what needs to change, and you may need your director or manager behind you to change it. Your score gives you something concrete to show them."};
 const NEXT={
-A:{h:"Your next step: a clear way back to Good",p:"You told me your current rating is below Good. That's hard on a team, and more paperwork rarely fixes it. The findings are symptoms. What moves a service forward is finding what keeps creating them, fixing it in the right order and proving the change is working.",p2:"Bring this score to a free CQC Strategy Call. We'll look at your report and I'll tell you honestly what I'd do first.",b:'Book my free CQC Strategy Call',u:'https://shor.by/strategy-call',s:"Not ready to talk? <a href=\"https://shor.by/inner-circle\" target=\"_blank\" rel=\"noopener\">Start in the Well-Led Inner Circle</a>"},
-B:{h:"Your next step: a closer look at your service",p:"You'd like one-to-one support, and that makes sense when the gaps are specific to your service. The Well-Led Readiness Consultation is where we see whether focused work on your governance and evidence is right for you.",p2:"It starts with a short application, so we both know the call will be useful.",b:'Apply for a Readiness Consultation',u:'https://shor.by/readiness-consultation',s:"Prefer to start smaller? <a href=\"https://shor.by/inner-circle\" target=\"_blank\" rel=\"noopener\">See the Well-Led Inner Circle</a>"},
-C:{h:"Your next step: close the gaps with other care leaders beside you",p:"You don't need a big project. You need the right tool for each gap, a date to finish it and people to ask when you get stuck. That's what the Well-Led Inner Circle is for.",p2:"Members get live sessions, practical tools and a private community of care leaders working on the same things.",b:'See the Well-Led Inner Circle',u:'https://shor.by/inner-circle',s:"Inspection already announced? <a href=\"https://shor.by/strategy-call\" target=\"_blank\" rel=\"noopener\">Book a free CQC Strategy Call</a>"}};
+A:{h:"Your next step: a clear way back to Good",p:"You told me your current rating is below Good. That's hard on a team, and more paperwork rarely fixes it. The findings are symptoms. What moves a service forward is finding what keeps creating them, fixing it in the right order and proving the change is working.",p2:"Bring this score to a free CQC Strategy Call. We'll look at your report and I'll tell you honestly what I'd do first.",b:'Book my free CQC Strategy Call',u:'https://shor.by/strategy-call',n:["Choose a time that suits you.","Have your CQC report and this score with you.","Leave knowing what to fix first. If I'm not the right person to help, I'll say so."],s:"Not ready to talk? <a href=\"https://shor.by/inner-circle\" target=\"_blank\" rel=\"noopener\">Start in the Well-Led Inner Circle</a>, or "+WA.replace("Join","join")},
+B:{h:"Your next step: a closer look at your service",p:"You'd like one-to-one support, and that makes sense when the gaps are specific to your service. The Well-Led Readiness Consultation is where we see whether focused work on your governance and evidence is right for you.",p2:"It starts with a short application, so we both know the call will be useful.",b:'Apply for a Readiness Consultation',u:'https://shor.by/readiness-consultation',n:["Complete the short application.","If it looks like a fit, choose a time to talk.","Decide on the call whether it's right for you. There's no obligation."],s:"Prefer to start smaller? <a href=\"https://shor.by/inner-circle\" target=\"_blank\" rel=\"noopener\">See the Well-Led Inner Circle</a>, or "+WA.replace("Join","join")},
+C:{h:"Your next step: close the gaps with other care leaders beside you",p:"You don't need a big project. You need the right tool for each gap, a date to finish it and people to ask when you get stuck. That's what the Well-Led Inner Circle is for.",p2:"Members get live sessions, practical tools and a private community of care leaders working on the same things.",b:'See the Well-Led Inner Circle',u:'https://shor.by/inner-circle',n:["Pick the first gap on your list.","Bring it to the group and get a practical answer.","Fix it, check it worked, then take the next one."],s:"Not ready to join? "+WA+" and start there."},
+E:{h:"Your next step: put this in front of the person who can act on it",p:"Copy your results and send them to your manager, director or nominated individual. Ask for fifteen minutes to agree who owns the first action.",p2:"If they'd like help with the rest, they can take the assessment themselves and book a call with me.",b:"Join the free WhatsApp group",u:"https://shor.by/wln-whatsapp",n:["Copy your results using the button above.","Send them with one sentence: \"Can we agree who owns the first one?\"","Ask the group how others got their director on board."],s:"Want tools and live support for yourself? <a href=\"https://shor.by/inner-circle\" target=\"_blank\" rel=\"noopener\">See the Well-Led Inner Circle</a>"}};
 function drawR(){const c=calc(),x=NEXT[c.route],nm=$('fname').value.trim(),w=M[1].o[st.ans[11]],t=(st.ans[12]||[]).filter(v=>v<5).map(v=>M[2].o[v].toLowerCase());
- const [hd,tx]=c.n>=75?['your evidence is in good shape','You answered yes to most of these. The next job is keeping it that way on a busy week, and being able to put your hand on the proof.']:c.n>=45?["the work is there, but the proof isn't complete",'This is a workable place to be. Some of what you do well may not show up in your evidence yet, and that can be fixed.']:['there are gaps to close, and you now know where','A low score is not a verdict on how much you care. It shows where to begin, which is more useful than another late night with the folders.'];
- $('rbox').innerHTML=`<div class="band navy"><div class="in two"><div><h1 tabindex="-1">${nm?esc(nm)+', ':''}${nm?hd:hd[0].toUpperCase()+hd.slice(1)}</h1><p>${tx}</p>${w?`<p>What you want most in the next 90 days: <b>${w.toLowerCase().replace(/cqc/g,'CQC').replace('requires improvement to good','Requires Improvement to Good')}</b>.</p>`:''}<p class="fact">This is a self-assessment based on your own answers. It is not a CQC score, and it can't predict a rating.</p></div><div class="dialbox">${dial(c.n)}<div class="bars">${bars(c.ar)}</div></div></div></div>
+ const [hd,tx]=c.n>=75?['your evidence is in good shape','You answered yes to most of these. The next job is keeping it that way on a busy week, and being able to put your hand on the proof.']:c.n>=45?["the work is there, and there are gaps to close",`This is a workable place to be. Your lowest area is ${AREAS[c.ar.indexOf(Math.min(...c.ar))].toLowerCase()}, so start there.`]:['there are gaps to close, and you now know where','A low score is not a verdict on how much you care. It shows where to begin, which is more useful than another late night with the folders.'];
+ $('rbox').innerHTML=`<div class="band navy"><div class="in two"><div><h1 tabindex="-1">${nm?esc(nm)+', ':''}${nm?hd:hd[0].toUpperCase()+hd.slice(1)}</h1><p>${tx}</p>${w?`<p>What you want most in the next 90 days: <b>${w.toLowerCase().replace(/cqc/g,'CQC').replace('requires improvement to good','Requires Improvement to Good')}</b>.</p>`:''}<a class="btn" href="#next" data-jump>${x.h.replace("Your next step: ","").replace(/^./,q=>q.toUpperCase())}</a><p class="fact">This is a self-assessment based on your own answers. It is not a CQC score, and it can't predict a rating.</p></div><div class="dialbox">${dial(c.n)}<div class="bars">${bars(c.ar)}</div></div></div></div>
  <div class="band"><div class="in"><h2>${c.low.length?`Your first ${['','action','two actions','three actions'][c.low.length]}`:'Now put your answers to the test'}</h2>${t.length?`<p>You've already tried ${t.length>1?t.slice(0,-1).join(', ')+' and '+t.at(-1):t[0]}. These are smaller and more specific, so you can start them this week.</p>`:'<p>These are small enough to start this week.</p>'}<div class="acts">${c.low.length?c.low.map(l=>`<div><h3>${l.g}</h3><p>${l.d}</p></div>`).join(''):`<div><h3>Ask someone else to answer</h3><p>Give the same ten questions to your deputy and one frontline colleague. Where their answers differ from yours, look closer.</p></div>`}</div>
  <p style="margin-top:14px"><button class="btn" data-copy>Copy my results for my team</button> <span id="copied" role="status"></span></p></div></div>
- <div class="band cream next"><div class="in"><h2>${x.h}</h2><p>${x.p}</p><p>${x.p2}</p><a class="btn" href="${x.u}" target="_blank" rel="noopener">${x.b}</a><p style="margin:12px 0 0">${x.s}</p></div></div>`}
+ <div class="band cream next" id="next"><div class="in two" style="align-items:start"><div><h2>${x.h}</h2><p>${PROOF[st.type]||"I spent fifteen years as a CQC Registered Manager, so I know what it takes to keep standards up and still run the service."} ${FIT[c.route]}</p><p>${x.p}</p><p>${x.p2}</p><a class="btn" href="${x.u}" target="_blank" rel="noopener">${x.b}</a><p style="margin:12px 0 0">${x.s}</p></div><div><h3>What happens next</h3><ol style="padding-left:1.2em;margin:0">${x.n.map(q=>`<li style="margin-bottom:10px">${q}</li>`).join('')}</ol>${c.low.length?`<p style="margin-top:20px"><b>P.S.</b> Whatever you decide, start the first action this week: ${c.low[0].d}</p>`:''}</div></div></div>`}
 
-function start(){id=crypto.randomUUID();st.ans={};st.i=0;show('details')}
-$('dform').onsubmit=e=>{e.preventDefault();const ok=$('fname').value.trim(),em=/^\S+@\S+\.\S+$/.test($('email').value.trim());$('derr').textContent=!ok?'Please enter your first name.':!em?'Please enter a valid email address.':'';if(ok&&em){post('start');show('quiz')}else $(ok?'email':'fname').focus()};
+function start(t){id=crypto.randomUUID();st.ans={};st.type=t;st.i=0;show('details')}
+$('dform').onsubmit=e=>{e.preventDefault();const ok=$('fname').value.trim(),em=/^\S+@\S+\.\S+$/.test($('email').value.trim());$('derr').textContent=!ok?'Please enter your first name.':!em?'Please enter a valid email address.':!$('role').value?'Please choose your role.':'';if(ok&&em&&$('role').value){post('start');show('quiz')}else $(!ok?'fname':!em?'email':'role').focus()};
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
  if('priv'in b.dataset){$('priv').hidden=!$('priv').hidden;return}
- if('start'in b.dataset)start();else if(b.dataset.go)show(b.dataset.go==='D'?'notreg':'home');
+ if(b.dataset.start)start(b.dataset.start);else if(b.dataset.go)show(b.dataset.go==='D'?'notreg':'home');
  else if('back'in b.dataset)step(-1);
  else if(b.classList.contains('opt')){const v=+b.dataset.v,m=M[st.i-10];if(m?.multi){let a=st.ans[st.i]||[];a=a.includes(v)?a.filter(x=>x!==v):v===5?[5]:[...a.filter(x=>x!==5),v];st.ans[st.i]=a;drawQ();$('qbox').querySelector(`[data-v="${v}"]`).focus()}else{st.ans[st.i]=v;step(1)}}
- else if('next'in b.dataset){const m=M[st.i-10];if(m.sel){const o={};for(const [k] of m.sel)o[k]=$('s_'+k).value;st.ans[st.i]=o;if(Object.values(o).some(x=>!x))return $('qerr').textContent='Please choose an answer for all three.'}else if(m.multi&&!st.ans[st.i]?.length)return $('qerr').textContent='Please choose at least one.';else if(m.text)st.ans[st.i]=$('s_else').value.trim();step(1)}
+ else if('next'in b.dataset){const m=M[st.i-10];if(m.multi&&!st.ans[st.i]?.length)return $('qerr').textContent='Please choose at least one.';else if(m.text)st.ans[st.i]=$('s_else').value.trim();step(1)}
  else if('copy'in b.dataset){const c=calc(),t=`Could you prove it tomorrow? Our result: ${c.n} out of 100\n`+AREAS.map((a,i)=>`${a}: ${c.ar[i]}%`).join('\n')+(c.low.length?'\n\nWhat to do first:\n'+c.low.map(l=>`- ${l.g}. ${l.d}`).join('\n'):'')+'\n\nThis is a self-assessment, not a CQC score.\nFree from the Well-Led Network, by Yeukai Kajidori: https://www.welllednetwork.com/blog';try{await navigator.clipboard.writeText(t);$('copied').textContent='Copied'}catch{$('copied').textContent="Couldn't copy. Select the text on the page instead."}}});
+document.querySelectorAll('[data-pick]').forEach(e=>e.innerHTML=`<b>What do you run? Choose one to start.</b><div class="g">${[['Homecare','Homecare'],['Supported living','Supported living'],['Care home','A care home'],['Another type of service','Something else']].map(([v,t])=>`<button class="btn" data-start="${v}">${t}</button>`).join('')}</div><button class="plain" data-go="D">Not registered with CQC yet? Go here instead</button>`);
+document.addEventListener('click',e=>{if(e.target.closest('[data-jump]')){e.preventDefault();$('next').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}});
 document.querySelector('[data-dial]').innerHTML=dial(55);document.querySelector('[data-bars]').innerHTML=bars([75,33,50]);
 }</script></body></html>
