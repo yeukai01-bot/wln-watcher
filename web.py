@@ -95,6 +95,8 @@ HELP = (
     "Only replies worth your time arrive here: HOT LEAD (a real buying signal) or NEEDS YOU (sensitive, or asks for you). "
     "Out of office, no thanks, thank-yous and Tuesday requests stay quiet; the agent handles them and they are counted in the Monday review. "
     "You are also told if a sending inbox disconnects. notiq key shows the webhook link to paste into NotiQ.\n\n"
+    "Free assessment (Could You Prove It Tomorrow?): every finished one is sent here with all the answers. assessments shows the "
+    "numbers and latest leads, assessments csv sends them all as a spreadsheet file.\n\n"
     "Call-me requests (Grace rings people who ask): callme shows the status, callme pause stops calls, callme resume restarts. "
     "The Well-Led 1,000 (referral campaign): refer shows the status, refer report the weekly report, refer pending "
     "rewards waiting, refer codes <cards|vip|toolkit> CODE1 CODE2 loads reward codes, refer setup the Viral Loops webhook link."
@@ -148,6 +150,11 @@ def handle_text(text: str) -> str:
     if ra is not None:
         return ra
     try:
+        import prove_it
+
+        pi = prove_it.command(text, store, telegram.send_document)
+        if pi is not None:
+            return pi
         import callme
 
         cm = callme.command(text, store)
@@ -796,6 +803,25 @@ def selfcheck_score():
         telegram.send_message(f"A Self-Check score arrived but could not be processed ({type(exc).__name__}).")
         result = {"ok": True}
     return (jsonify(result), 200, cors)
+
+
+@app.get("/prove-it")
+def prove_it_page():
+    """Free assessment "Could You Prove It Tomorrow?". See prove_it.py."""
+    import prove_it
+
+    return (prove_it.page(), 200, {"Content-Type": "text/html; charset=utf-8"})
+
+
+@app.post("/prove-it/submit")
+def prove_it_submit():
+    import prove_it
+
+    if (request.content_length or 0) > 20000:
+        abort(413)
+    ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "").split(",")[0].strip()
+    result, code = prove_it.handle(store, request.get_json(silent=True), telegram.send_message, ip)
+    return (jsonify(result), code)
 
 
 @app.route("/call-me", methods=["GET", "POST", "OPTIONS"])
