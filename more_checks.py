@@ -113,7 +113,11 @@ def parse_family(p) -> dict | None:
             "at": datetime.now(pi.UK).isoformat(timespec="seconds"), "who": pi._pick(WHO, p.get("who")),
             "going": [g for g in (pi._pick(GOING, i) for i in going[:6]) if g], "soon": pi._pick(SOON, p.get("soon")),
             "amount": pi._pick(AMOUNT, p.get("amount")), "where": pi._pick(WHERE, p.get("where")), "pay": pi._pick(PAY, p.get("pay")),
+            "site": "sw" if p.get("site") == "sw" else "tv",   # which Care Finder they came from
             "town": pi._clean(p.get("town"), 40) if p.get("town") != "other" else "Somewhere else", "fit": FITS.get(p.get("fit"), "")}
+
+
+SITE_NAME = {"sw": "South West", "tv": "Thames Valley"}
 
 
 def _fam_head(r: dict) -> list[str]:
@@ -122,7 +126,7 @@ def _fam_head(r: dict) -> list[str]:
         head += "SAFEGUARDING WORRY, reply today: "
     elif r["soon"] == SOON[0]:
         head += "URGENT: "
-    return [f"{head}A family has asked for help finding care", f"{r['name']}, {r['contact']}",
+    return [f"{head}{SITE_NAME.get(r.get('site'), 'Thames Valley')} Care Finder: a family has asked for help finding care", f"{r['name']}, {r['contact']}",
             f"Looking for: {r['who']}. Nearest town: {r['town']}", f"Needed: {r['soon']}", f"May suit: {r['fit']}",
             "You can pass their details to up to three local services: " + ("YES" if r["share"] else "NO, reply yourself only"),
             f"Came from: {r['source']}"]

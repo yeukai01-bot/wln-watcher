@@ -834,6 +834,19 @@ def prove_it_submit():
     return (jsonify(result), code)
 
 
+CARE_FINDER_ORIGINS = {"https://southwestcarefinder.co.uk", "https://southwest-care-finder.pages.dev"}
+
+
+def _care_finder_cors(res):
+    """South West Care Finder is a separate site on Cloudflare, so its forms need permission to post here."""
+    origin = request.headers.get("Origin", "")
+    res = app.make_response(res)
+    if origin in CARE_FINDER_ORIGINS:
+        res.headers.update({"Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": "POST, OPTIONS",
+                            "Access-Control-Allow-Headers": "Content-Type", "Vary": "Origin"})
+    return res
+
+
 def _check_submit(fn):
     if (request.content_length or 0) > 20000:
         abort(413)
@@ -865,11 +878,27 @@ def family_care_page():
     return (more_checks.page("family_care"), 200, {"Content-Type": "text/html; charset=utf-8"})
 
 
-@app.post("/family-care/submit")
+@app.route("/family-care/submit", methods=["POST", "OPTIONS"])
 def family_care_submit():
     import more_checks
 
-    return _check_submit(more_checks.handle_family)
+    return _care_finder_cors(("", 204) if request.method == "OPTIONS" else _check_submit(more_checks.handle_family))
+
+
+@app.route("/care-finder/claim", methods=["POST", "OPTIONS"])
+def care_finder_claim():
+    """A care service claims its South West Care Finder listing. See care_claims.py."""
+    import care_claims
+
+    return _care_finder_cors(("", 204) if request.method == "OPTIONS" else _check_submit(care_claims.handle))
+
+
+@app.post("/consultants/new")
+def consultant_new():
+    """Told by the consultant sign-up site when someone registers. See care_claims.py."""
+    import care_claims
+
+    return _check_submit(care_claims.handle_consultant)
 
 
 @app.post("/family-care/count")

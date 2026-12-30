@@ -129,6 +129,8 @@ def checkin_blocks(r: dict) -> list[str]:
 
 
 def email_family(store, r: dict) -> str:
+    if r.get("site") == "sw":   # the plan email names Thames Valley pages and services
+        return "skipped: South West, personal reply only"
     if not r["email"]:
         return "skipped: phone number only"
     if worried(r):
@@ -290,7 +292,7 @@ def roundup(store, notify, now: datetime | None = None) -> str:
     if not new:
         return "none"
     text = f"Care Finder round-up: {len(new)} new famil{'y' if len(new) == 1 else 'ies'}.\n\n" + "\n\n".join(
-        f"{r['name']}, {r['contact']}\n{r['fit']} near {r['town']}, {r['soon'].lower()}. "
+        f"{r['name']}, {r['contact']}\n{r['fit']} near {r['town']}{' (South West site)' if r.get('site') == 'sw' else ''}, {r['soon'].lower()}. "
         + ("Confirmed, services contacted: " + ", ".join(r["sent_to"]) if r.get("sent_to") else "Confirmed, no service match: please reply" if r.get("confirmed")
            else "Not confirmed yet" if r["share"] and r["email"] else "Wants a reply from you") for r in new)
     notify(text)
