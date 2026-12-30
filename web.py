@@ -155,6 +155,11 @@ def handle_text(text: str) -> str:
         pi = prove_it.command(text, store, telegram.send_document)
         if pi is not None:
             return pi
+        import more_checks
+
+        mc = more_checks.command(text, store, telegram.send_document)
+        if mc is not None:
+            return mc
         import callme
 
         cm = callme.command(text, store)
@@ -822,6 +827,44 @@ def prove_it_submit():
     ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "").split(",")[0].strip()
     result, code = prove_it.handle(store, request.get_json(silent=True), telegram.send_message, ip)
     return (jsonify(result), code)
+
+
+def _check_submit(fn):
+    if (request.content_length or 0) > 20000:
+        abort(413)
+    ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "").split(",")[0].strip()
+    result, code = fn(store, request.get_json(silent=True), telegram.send_message, ip)
+    return (jsonify(result), code)
+
+
+@app.get("/application-check")
+def application_check_page():
+    """Free check "Will your CQC application come back?". See more_checks.py."""
+    import more_checks
+
+    return (more_checks.page("application_check"), 200, {"Content-Type": "text/html; charset=utf-8"})
+
+
+@app.post("/application-check/submit")
+def application_check_submit():
+    import more_checks
+
+    return _check_submit(more_checks.handle_app)
+
+
+@app.get("/family-care")
+def family_care_page():
+    """Free family helper for Thames Valley Care Finder. See more_checks.py."""
+    import more_checks
+
+    return (more_checks.page("family_care"), 200, {"Content-Type": "text/html; charset=utf-8"})
+
+
+@app.post("/family-care/submit")
+def family_care_submit():
+    import more_checks
+
+    return _check_submit(more_checks.handle_family)
 
 
 @app.route("/call-me", methods=["GET", "POST", "OPTIONS"])

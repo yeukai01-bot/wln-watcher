@@ -82,8 +82,8 @@ def page() -> str:
     return (Path(__file__).parent / "assets" / "prove_it.html").read_text(encoding="utf-8")
 
 
-def parse(p: dict) -> dict | None:
-    """The record we keep, or None when the submission is not usable. Scores are worked out here, not trusted."""
+def base(p: dict) -> dict | None:
+    """Who sent it, checked. Shared with more_checks.py."""
     if not isinstance(p, dict) or _clean(p.get("website"), 10):   # honeypot
         return None
     rid, email = str(p.get("id", "")), _clean(p.get("email"), 160).lower()
@@ -93,7 +93,13 @@ def parse(p: dict) -> dict | None:
     rec = {"id": rid, "event": event, "name": name, "email": email, "optin": p.get("optin") is True,
            "source": re.sub(r"[^a-z0-9_-]", "", str(p.get("src", "")).lower())[:30] or "direct",
            "test": email.endswith("@example.com"), "at": datetime.now(UK).isoformat(timespec="seconds")}
-    if event == "start":
+    return rec
+
+
+def parse(p: dict) -> dict | None:
+    """The record we keep, or None when the submission is not usable. Scores are worked out here, not trusted."""
+    rec = base(p)
+    if not rec or rec["event"] == "start":
         return rec
     a = p.get("scores")
     if not isinstance(a, list) or len(a) != 10 or any(type(x) is not int or x not in (0, 1, 2) for x in a):
@@ -132,15 +138,15 @@ def as_text(r: dict) -> str:
     return "\n".join(lines)
 
 
-def _email_copy(r: dict) -> str:
+def _email_copy(r: dict, text: str | None = None) -> str:
     import briefing
 
     if not briefing._key():
         return "failed: BREVO_API_KEY is not set"
-    text = as_text(r)
+    text = text or as_text(r)
     res = briefing._brevo("POST", "/smtp/email", {
         "sender": briefing.SENDER, "to": [{"email": briefing.REPLY_TO}],
-        "replyTo": {"email": r["email"], "name": r["name"]}, "subject": text.split("\n")[0] + f": {r['name']}",
+        "replyTo": {"email": r["email"] or briefing.REPLY_TO, "name": r["name"]}, "subject": text.split("\n")[0] + f": {r['name']}",
         "htmlContent": f'<div style="font:16px/1.5 Arial,sans-serif">{html.escape(text).replace(chr(10), "<br>")}</div>',
         "tags": ["prove-it-lead"]})
     return "ok" if res.status_code < 300 else f"failed: Brevo said {res.status_code}"
@@ -188,14 +194,16 @@ def _marketing(store, r: dict) -> str:
     from registrants import _brevo
 
     res = _brevo("POST", "/contacts", {"email": r["email"], "updateEnabled": True, "listIds": [_list_id(store)],
-                 "attributes": {"FIRSTNAME": r["name"], "LEAD_SOURCE": "Prove It assessment", "PROVEIT_SCORE": str(r["score"]),
-                                "PROVEIT_RATING": r["rating"], "PROVEIT_HELP": r["help"], "PROVEIT_ROUTE": ROUTES[r["route"]],
+                 "attributes": {"FIRSTNAME": r["name"], "LEAD_SOURCE": r.get("lead_source", "Prove It assessment"), "PROVEIT_SCORE": str(r["score"]),
+                                "PROVEIT_RATING": r["rating"], "PROVEIT_HELP": r["help"], "PROVEIT_ROUTE": r.get("route_name") or ROUTES[r["route"]],
                                 "PROVEIT_AT": r["at"]}})
     return "ok" if res.status_code < 300 else f"failed: Brevo said {res.status_code}"
 
 
-def handle(store, payload, notify, ip: str = "") -> tuple[dict, int]:
-    r = parse(payload)
+def handle(store, payload, notify, ip: str = "", parse_fn=None, text_fn=None, alert_fn=None, key: str = KEY,
+           marketing: bool = True) -> tuple[dict, int]:
+    text_fn = text_fn or as_text
+    r = (parse_fn or parse)(payload)
     if not r:
         return {"ok": False}, 400
     if store.r and ip:   # stop a script flooding Telegram
@@ -217,13 +225,14 @@ def handle(store, payload, notify, ip: str = "") -> tuple[dict, int]:
             print(f"[prove-it] {label} {out[label]}")
 
     if store.r:
-        attempt("store", lambda: store.r.hset(KEY, r["id"], json.dumps(r)) and None)
+        attempt("store", lambda: store.r.hset(key, r["id"], json.dumps(r)) and None)
     if r["event"] == "start":
         return {"ok": True}, 200
-    attempt("email", lambda: _email_copy(r))
-    attempt("brevo", lambda: _marketing(store, r))
+    attempt("email", lambda: _email_copy(r, text_fn(r)))
+    if marketing:
+        attempt("brevo", lambda: _marketing(store, r))
     problems = [f"{k} {v}" for k, v in out.items() if v.startswith("failed")]
-    attempt("telegram", lambda: notify(as_text(r) + ("\n\nPlease check: " + "; ".join(problems) if problems else "")))
+    attempt("telegram", lambda: notify((alert_fn or text_fn)(r) + ("\n\nPlease check: " + "; ".join(problems) if problems else "")))
     saved = any(out.get(k) == "ok" for k in ("store", "email", "telegram"))
     if saved and store.r:
         store.r.setex(SEEN + r["id"], 7 * 86400, "1")

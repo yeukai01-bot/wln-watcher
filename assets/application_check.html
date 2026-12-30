@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8">
+<title>Will your CQC application come back?</title>
+<meta name="description" content="A free 15-question check for people applying to CQC. See the gaps in your plan, people and paperwork before you submit.">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+:root{--navy:#0f2540;--deep:#0a1a2e;--gold:#d3a63c;--cream:#fbf6ea;--ink:#16263a;--soft:#53606f;--line:#d9d2c0;--white:#fff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--white);color:var(--ink);font:17px/1.55 "Source Sans 3",Calibri,sans-serif;color-scheme:light;overflow-x:clip}
+h1,h2,h3{font-family:Lora,Cambria,serif;font-weight:600;line-height:1.12;margin:0 0 .5em;text-wrap:balance}
+h1{font-size:clamp(33px,5.4vw,52px)}h2{font-size:clamp(26px,3.6vw,36px)}h3{font-size:21px}
+p{margin:0 0 1em;max-width:66ch}a{color:inherit}
+.band{padding:clamp(30px,5vw,64px) max(5vw,16px)}.in{max-width:1120px;margin:auto}
+.navy{background:var(--navy);color:#fff}.cream{background:var(--cream)}
+.btn{display:inline-block;border:0;border-radius:6px;background:var(--gold);color:var(--deep);font:700 18px/1.25 "Source Sans 3",Calibri,sans-serif;padding:15px 26px;min-height:48px;cursor:pointer;text-decoration:none;text-align:center}
+.btn:hover{background:#e2b84f}.plain{background:none;border:0;color:inherit;font:inherit;text-decoration:underline;padding:12px 0;min-height:44px;cursor:pointer;text-align:left}
+:focus-visible{outline:3px solid #2f7fd0;outline-offset:3px}
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(24px,5vw,64px);align-items:center}
+[hidden]{display:none!important}
+@media(max-width:680px){.two{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header.top{background:var(--deep);color:#fff;padding:14px max(5vw,16px)}
+header.top .in{display:flex;gap:14px;align-items:center}
+.mark{font:600 20px Lora,serif;border:2px solid var(--gold);padding:3px 9px;color:var(--gold)}
+</style>
+<header class="top"><div class="in"><span class="mark">WLN</span><span>The Well-Led Network<br><small>Free tools for UK care leaders</small></span></div></header>
+
+<main>
+<section id="home">
+<style>
+.hero ul{list-style:none;padding:0;margin:0 0 22px;display:grid;gap:9px}.hero li{padding-left:22px;position:relative}.hero li::before{content:"";position:absolute;left:0;top:.5em;width:10px;height:10px;background:var(--gold);transform:rotate(45deg)}
+.pick b{display:block;font-size:19px;margin-bottom:10px}.pick .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:520px}.pick .btn{padding:14px 12px}
+.faq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px clamp(24px,4vw,56px)}
+@media(max-width:680px){.faq{grid-template-columns:minmax(0,1fr)}}
+.fact{color:#d6dee8;font-size:16px;margin:14px 0 0}
+.dialbox{background:var(--cream);color:var(--ink);border-radius:10px;padding:22px 24px 18px}
+.dial{display:block;width:100%;max-width:360px;margin:auto}
+.bars{display:grid;gap:12px;margin:12px 0}.bars div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:16px}
+.bars i{grid-column:1/-1;height:9px;background:#e4dcc7;border-radius:5px;overflow:hidden}.bars i b{display:block;height:100%;background:var(--navy)}
+.cap{font-size:14px;color:var(--soft);margin:0}
+.meas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(18px,3vw,40px);margin-top:20px}.meas>div{border-top:3px solid var(--gold);padding-top:14px}
+@media(max-width:680px){.meas{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="band navy hero"><div class="in two"><div>
+<h1>Worried your CQC application will come back?</h1>
+<p>You know those providers who submit once and sleep that night? It's not luck, and it's not a thicker folder. They found the gaps before CQC did.</p>
+<p>In three minutes, find out where yours are. This free check measures three things and helps you improve them:</p>
+<ul><li>your plan</li><li>your people</li><li>your paperwork</li></ul>
+<div class="pick" data-pick></div>
+<p class="fact">15 questions. About three minutes. Free, with your results straight away.</p>
+</div><div class="dialbox"><div data-dial="55"></div><div class="bars" data-bars="67,63,33"></div><p class="cap">Example result. Yours will show your own score and your first three actions.</p></div></div></div>
+
+<div class="band"><div class="in"><h2>One missing document can send the whole application back</h2>
+<p>CQC says it will reject an application if forms or documents are missing or incorrect. You can send it again, but it counts as a new application and loses its place in the queue. <a href="https://www.cqc.org.uk/guidance-regulation/providers/registration/personal-care-registration-homecare-agencies/how-apply" target="_blank" rel="noopener">Read CQC's guidance</a></p>
+<div class="meas"><div><h3>Your plan</h3><p>Whether you can say who you'll support, how the service will run and how the money works.</p></div><div><h3>Your people</h3><p>Whether your manager is chosen, checked and able to explain the service in their own words.</p></div><div><h3>Your paperwork</h3><p>Whether every document is there, up to date and describing the same service.</p></div></div></div></div>
+
+<div class="band cream"><div class="in two"><div><h2>Readiness before opportunity</h2>
+<p>Most people in our sector say: get the application in, then get ready. In my experience, it works the other way round.</p>
+<p>I grew a mental health supported living provider from one site to five services in two years. The lesson I took from it was simple. Growth only holds if the records hold.</p>
+<p>That starts before you open. Your application is the first set of records CQC sees from you.</p></div>
+<div><h3>Yeukai Kajidori</h3><p>Founder of the Well-Led Network. Twenty-three years in UK health and social care, including fifteen as a CQC Registered Manager.</p>
+<h3>Already registered?</h3><p>This check is for new applications. <a href="https://wln-replies.onrender.com/prove-it?src=application" target="_blank" rel="noopener">Take "Could you prove it tomorrow?" instead</a></p></div></div></div>
+
+<div class="band"><div class="in"><h2>Before you start</h2><div class="faq">
+<div><h3>What if I get a low score?</h3><p>Then you've found the gaps while they're still yours to fix. You'll also have three things to start on this week.</p></div>
+<div><h3>What if I haven't started writing yet?</h3><p>That's a good time to do this. You'll see what order to work in, before you spend money on documents.</p></div>
+<div><h3>Who sees my answers?</h3><p>You and Yeukai. They are not shared with CQC, and we never sell them.</p></div>
+<div><h3>Does a high score mean CQC will register me?</h3><p>No. This is Yeukai's own self-check. Only CQC decides whether to register a service.</p></div></div></div></div>
+<div class="band navy"><div class="in"><h2>Find the gaps while they're still yours to fix</h2><p>15 questions. About three minutes. Free. You'll get your score, your first three actions and your next step straight away.</p>
+<div class="pick" data-pick></div>
+<p style="margin:22px 0 0">P.S. If you only do one thing today, try the first question out loud: who will you support, and what care will you give? If it took more than two sentences, the other 14 are worth three minutes.</p></div></div>
+</section>
+
+<section id="details" class="band cream" hidden>
+<style>
+.narrow{max-width:680px;margin:auto}
+.f{display:block;margin:0 0 18px}.f span{display:block;font-weight:600;margin-bottom:5px}
+.f input,.f select,.f textarea{width:100%;font:17px "Source Sans 3",Calibri,sans-serif;padding:12px;border:1px solid #8d8876;border-radius:6px;background:#fff;color:var(--ink);min-height:48px}
+.chk{display:flex;gap:12px;align-items:flex-start;margin:0 0 20px}.chk input{width:24px;height:24px;flex:none;margin:1px 0 0;accent-color:var(--navy)}
+.err{color:#a32012;font-weight:600;min-height:1.5em;margin:0 0 8px}
+</style>
+<form class="narrow" id="dform" novalidate><h2 tabindex="-1">Who are these results for?</h2><p>Your results appear on screen as soon as you finish. Yeukai also receives your details and answers, so he can reply personally if he can help.</p>
+<label class="f"><span>First name</span><input id="fname" autocomplete="given-name"></label>
+<label class="f"><span>Work email</span><input id="email" type="email" autocomplete="email"></label>
+<label class="f"><span>Your role</span><select id="role"><option value="">Please choose</option><option>Owner or director</option><option>Nominated Individual</option><option>Registered Manager or applying to be</option><option>Helping someone else apply</option><option>Other</option></select></label>
+<label class="chk"><input type="checkbox" id="optin"><span>Yes, send me practical tips and offers from the Well-Led Network by email. I can unsubscribe at any time. (Optional)</span></label>
+<input id="website" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px"><p class="err" id="derr" role="alert"></p><button class="btn">Go to question 1</button><p style="margin-top:14px"><button type="button" class="plain" data-priv>How we use your information</button></p><div id="priv" hidden><p>The Kajidori Collective Ltd, trading as the Well-Led Network (company number 17556769), looks after this information. We collect your name, work email, role, answers and the link you came from.</p><p>We use them to show your results, understand what new providers need and contact you about your answers. We rely on our legitimate interest in replying to people who use our tools. We only send marketing emails if you tick the box.</p><p>Our service providers store and deliver it for us: Render, Brevo, Google and Telegram. Some may process it outside the UK. We never sell it. We keep it for up to 12 months unless you become a client or ask us to delete it sooner.</p><p>To see, correct or delete your information, or to object, email kajidoricollective@gmail.com. You can also complain to the Information Commissioner's Office at <a href="https://ico.org.uk" target="_blank" rel="noopener">ico.org.uk</a>.</p></div></form></section>
+
+<section id="quiz" class="band cream" hidden>
+<style>
+.prog{height:10px;background:#e4dcc7;border-radius:5px;overflow:hidden;margin:6px 0 26px}.prog b{display:block;height:100%;background:var(--navy);transition:width .25s}
+.opts{display:grid;gap:11px;margin:22px 0}.opt{background:#fff;border:2px solid #b9b19b;border-radius:8px;font:600 18px/1.3 "Source Sans 3",Calibri,sans-serif;color:var(--ink);padding:15px 18px;min-height:56px;text-align:left;cursor:pointer}
+.opt:hover{border-color:var(--navy)}.opt[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
+.nav{display:flex;justify-content:space-between;align-items:center;gap:16px}
+</style><div class="narrow" id="qbox"></div></section>
+
+<section id="result" hidden>
+<style>
+.acts{display:grid;gap:0;margin-top:14px}.acts>div{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:8px 32px;border-top:1px solid var(--line);padding:20px 0}.acts p{margin:0}
+.next .btn{margin:6px 0 4px}.shared{border:2px solid var(--gold);background:#fff;padding:22px 24px;border-radius:8px}
+@media(max-width:680px){.acts>div{grid-template-columns:minmax(0,1fr)}}
+</style><div id="rbox"></div></section>
+
+</main>
+
+<footer class="navy band" style="background:var(--deep)"><div class="in two" style="align-items:start"><div><h2>Want more tools like this?</h2><p>Join the UK care leaders in the free WhatsApp group. Ask a question and get an answer from people who have done the job.</p><a class="btn" href="https://shor.by/wln-whatsapp" target="_blank" rel="noopener">Join the free WhatsApp group</a></div>
+<div><h3>Was this shared with you?</h3><p>Check your own application. It's free and takes about three minutes.</p><button class="plain" data-go="home">Go to the start</button><p style="margin-top:14px">Free from the Well-Led Network, by Yeukai Kajidori.<br><a href="https://www.welllednetwork.com/blog" target="_blank" rel="noopener">Read the free articles</a></p></div></div></footer>
+
+<script>{
+const $=i=>document.getElementById(i), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const AREAS=['Plan','People','Paperwork'];
+// a = area, q = question, g = the gap, d = first action. Order also breaks ties between equal scores.
+const S=[
+{a:0,q:"Can you say in two sentences who you'll support and what care you'll give?",g:"Your service needs a two-sentence answer",d:"Write one sentence on who you'll support and one on what you'll do for them. Then check your statement of purpose says the same."},
+{a:0,q:"Have you worked out your income and costs for the first 12 months?",g:"Your numbers need to add up month by month",d:"List your fixed costs for each month before you add any income. Then work out how many care hours it takes to cover them."},
+{a:0,rev:1,q:"Is any part of your business plan still copied from a template?",g:"Your plan may not sound like your service",d:"Read your business plan aloud. Mark every line that could belong to any provider, and rewrite those for your own town, people and staff."},
+{a:1,q:"Is your Registered Manager chosen and ready to apply?",g:"Your manager's application needs to be ready too",d:"Agree who it will be, then check their full employment history. Explain any gap longer than four weeks."},
+{a:1,q:"Could your manager explain how they'd keep people safe, without reading the policy?",g:"Your manager needs to practise out loud",d:"Ask them to talk you through a safeguarding concern, a medicines error and a missed visit or shift. No notes."},
+{a:1,q:"Are the DBS checks CQC asks for already done?",g:"DBS checks can hold everything up",d:"List who needs one and check the date and level of each. CQC says a DBS check can take up to 60 days, so start these first."},
+{a:1,q:"Do you know how you'll recruit, train and check your first staff?",g:"Your first staff need a plan",d:"Write the steps from interview to first shift alone. Include who signs off that someone is competent, and how."},
+{a:2,rev:1,q:"Do any of your documents describe your service differently from the others?",g:"Your documents may tell different stories",d:"Put your statement of purpose, business plan and policies side by side. Check the people, the care, the names and the addresses match in all of them."},
+{a:2,q:"Does every document show your business name, who is responsible and its dates?",g:"Your documents need their details checked",d:"Open each one. CQC asks for your business name, the person responsible, the date it was created and the date it will be reviewed."},
+{a:2,rev:1,q:"Are you planning to send anything to CQC later because it isn't ready?",g:"Everything needs to go in together",d:"Make one list of every form and document CQC asks for. Give each missing one an owner and a date, and don't submit until the list is clear."}];
+const STAGE=['Just exploring the idea','Preparing my first application','Ready to submit soon','My application came back or was refused','Already registered, making a change'];
+const M=[
+{k:'stage',q:'Where are you now?',o:STAGE},
+{k:'want',q:'What outcome do you want most in the next 90 days?',o:["Know if this is right for me","Submit an application I'm confident in","Fix my application and send it again","Feel ready for the CQC interview","Be ready to support my first people"]},
+{k:'tried',q:"What have you tried that hasn't given you the result you wanted?",multi:1,o:["Buying policies or templates","Paying a consultant","Working it out from the CQC website","Asking in Facebook or WhatsApp groups","Training courses","Nothing yet"]},
+{k:'help',q:'Which kind of help would suit you best?',o:["Tools I can use myself","A group with live sessions","One-to-one support"]},
+{k:'else',q:"Is there anything else you'd like me to know?",text:1}];
+const N=15; let st={view:'home',i:0,ans:{}};
+let id='';const src=new URLSearchParams(location.search).get('src')||'';
+const post=async(event,extra={},tries=3)=>{const body=JSON.stringify({id,event,src,name:$('fname').value.trim(),email:$('email').value.trim(),optin:$('optin').checked,website:$('website').value,...extra});
+ for(let n=0;n<tries;n++){try{const r=await fetch('/application-check/submit',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true});if(r.ok)return true;if(r.status<500)return false}catch{}await new Promise(x=>setTimeout(x,1500*(n+1)))}return false};
+const finish=()=>post('finish',{scores:S.map((_,i)=>st.ans[i]??0),type:st.type,role:$('role').value,stage:st.ans[10],want:st.ans[11],tried:st.ans[12],help:st.ans[13],message:st.ans[14]||''});
+
+const dial=n=>{const p=(r,v)=>{const t=Math.PI*(1-v/100);return (150+r*Math.cos(t)).toFixed(1)+' '+(150-r*Math.sin(t)).toFixed(1)},
+ arc=(x,y,c)=>`<path d="M${p(115,x)}A115 115 0 0 1 ${p(115,y)}" fill="none" stroke="${c}" stroke-width="26"/>`;
+ return `<svg class="dial" viewBox="0 0 300 196" role="img" aria-label="Score ${n} out of 100">${arc(0,44.2,'#b5523b')}${arc(45.8,74.2,'#d3a63c')}${arc(75.8,100,'#2f7a63')}<path d="M150 150L${p(94,n)}" stroke="#0f2540" stroke-width="6" stroke-linecap="round"/><circle cx="150" cy="150" r="10" fill="#0f2540"/><text x="150" y="191" text-anchor="middle" font-family="Lora,serif" font-size="30" font-weight="600" fill="#0f2540">${n} out of 100</text></svg>`};
+const bars=v=>AREAS.map((a,i)=>`<div><span>${a}</span><b>${v[i]}%</b><i><b style="width:${v[i]}%"></b></i></div>`).join('');
+
+function show(v){st.view=v;for(const s of ['home','details','quiz','result'])$(s).hidden=s!==v;
+ if(v==='quiz')drawQ();if(v==='result')drawR();scrollTo(0,0);const h=$(v).querySelector('[tabindex="-1"]');if(h&&v!=='home')h.focus({preventScroll:true})}
+
+function drawQ(){const i=st.i,s=S[i],m=M[i-10],a=st.ans[i];
+ let h=`${i===10?'<p><b>Your score is ready.</b> Five quick questions, so your next step fits where you are.</p>':''}<div>Question ${i+1} of ${N}</div><div class="prog"><b style="width:${Math.round(i/N*100)}%"></b></div><h2 tabindex="-1">${s?s.q:m.q}</h2>`;
+ if(s)h+=`<div class="opts">${(s.rev?[['Yes, or not sure',0],['Sometimes',1],['No',2]]:[['Yes, and I could show it',2],['Partly',1],['No, or not sure',0]]).map(([t,v])=>`<button class="opt" data-v="${v}" aria-pressed="${a===v}">${t}</button>`).join('')}</div>`;
+ else if(m.o)h+=(m.multi?'<p>Choose all that apply.</p>':'')+`<div class="opts">${m.o.map((t,v)=>`<button class="opt" data-v="${v}" aria-pressed="${m.multi?!!a?.includes(v):a===v}">${t}</button>`).join('')}</div>`;
+ else h+=`<p>This is optional. Please don't include names or details of people you support.</p><label class="f"><span>Your message</span><textarea id="s_else" rows="5" maxlength="1000">${esc(a||'')}</textarea></label>`;
+ const cont=m&&(m.multi||m.text);
+ h+=`<p class="err" id="qerr" role="alert"></p><div class="nav"><button class="plain" data-back>Back</button>${cont?`<button class="btn" data-next>${i===14?'See my results':'Next question'}</button>`:''}</div>`;
+ $('qbox').innerHTML=h}
+function step(d){st.i+=d;if(st.i<0){st.i=0;return show('details')}if(st.i>=N){st.i=N-1;show('result');finish();return}show('quiz')}
+
+const pct=(get,max)=>Math.round(get/max*100);
+function calc(){const v=S.map((_,i)=>st.ans[i]??0),n=pct(v.reduce((a,b)=>a+b,0),20);
+ const ar=AREAS.map((_,k)=>{const x=v.filter((_,i)=>S[i].a===k);return pct(x.reduce((a,b)=>a+b,0),x.length*2)});
+ const low=S.map((s,i)=>({...s,v:v[i],i})).filter(s=>s.v<2).sort((a,b)=>a.v-b.v||a.i-b.i).slice(0,3);
+ const g=st.ans[10],one=st.ans[13]===2,d=DECIDES.includes($('role').value);
+ return{n,ar,low,route:!d?'E':g===3?'A':g===2&&n>=45?'P':one?'A':'C'}}
+const DECIDES=['Owner or director','Nominated Individual','Registered Manager or applying to be'];
+const WA='<a href="https://shor.by/wln-whatsapp" target="_blank" rel="noopener">Join the free WhatsApp group</a>';
+const PROOF={'Homecare':"I was Registered Manager of a two-branch homecare agency delivering around 3,000 hours of care a week, rated Good by CQC. I know how hard it is to be sure of care you're not in the room to see.",
+'Supported living':"I grew a mental health supported living provider from one site to five services in two years. I know how quickly standards can drift between addresses."};
+const FIT={A:"Getting an application to tell one clear story is work I do side by side with providers.",P:"By the time you've read your own documents ten times, you stop seeing what's missing.",C:"You want to do the work yourself with the right tools, and plenty of good providers do exactly that.",E:"You're helping someone get this right, and a score gives you something concrete to show them."};
+const IC='<a href="https://shor.by/inner-circle" target="_blank" rel="noopener">',CALL='https://shor.by/strategy-call';
+const NEXT={
+A:{h:"Your next step: one application that holds together",p:"When an application comes back, it's tempting to fix the one thing CQC named and send it again. The better question is why it was missed. Usually the documents were written at different times and never read side by side.",p2:"Bring this score to a free call. We'll look at where your application stands and I'll tell you honestly what I'd do first.",b:'Book my free registration call',u:CALL,n:["Choose a time that suits you.","Have this score with you, and any letter or email from CQC.","Leave knowing what to fix first. If I'm not the right person to help, I'll say so."],s:"Not ready to talk? "+IC+"Start in the Well-Led Inner Circle</a>, or "+WA.replace("Join","join")},
+P:{h:"Your next step: a second pair of eyes before CQC's",p:"You're close. This is the moment a fresh reader is worth the most, because a gap found today costs you an afternoon. The same gap found by CQC could cost you your place in the queue.",p2:"The Scoped Pack Check is a review of the pack you've already drafted. You get a written report of what's ready, what isn't and what to do about each gap.",b:'See the Scoped Pack Check',u:'https://www.welllednetwork.com/scoped-pack-check',n:["Read what the check covers.","Book a short call and tell me what you've drafted.","Get your written findings, then submit when you're ready."],s:"Want to finish it yourself? "+IC+"See the Well-Led Inner Circle</a>"},
+C:{h:"Your next step: build it with other care leaders beside you",p:"You don't have to work this out alone from a website. You need the documents in the right order, and someone to ask when you get stuck.",p2:"When you join the Well-Led Inner Circle, the Complete CQC Application Pack opens the same day. You also get live sessions and a private community of care leaders.",b:'See the Well-Led Inner Circle',u:'https://shor.by/inner-circle',n:["Open the application pack and start with your first gap.","Bring your questions to a live session.","Check every document matches before you submit."],s:"Not ready to join? "+WA+" and start there."},
+E:{h:"Your next step: show this to the person applying",p:"Copy these results and send them to whoever will sign the application. Ask for fifteen minutes to agree who fixes the first gap.",p2:"If they'd like help with the rest, they can take the check themselves and book a call with me.",b:"Join the free WhatsApp group",u:"https://shor.by/wln-whatsapp",n:["Copy the results using the button above.","Send them with one question: \"Can we fix the first one this week?\"","Ask the group how others prepared."],s:"Want tools and live support? "+IC+"See the Well-Led Inner Circle</a>"}};
+function drawR(){const c=calc(),x=NEXT[c.route],nm=$('fname').value.trim(),w=M[1].o[st.ans[11]],t=(st.ans[12]||[]).filter(v=>v<5).map(v=>M[2].o[v][0].toLowerCase()+M[2].o[v].slice(1));
+ const [hd,tx]=c.n>=75?['you look close to ready','Your answers are strong. Before you submit, ask someone outside your team to read every document side by side and list anything that does not match.']:c.n>=45?["you've made a start, so close the gaps before you submit",`This is a workable place to be. Your lowest area is ${AREAS[c.ar.indexOf(Math.min(...c.ar))].toLowerCase()}, so start there.`]:["please don't submit yet","You've found the gaps while they're still yours to fix. Start with the three actions below, then come back and take this again."];
+ $('rbox').innerHTML=`<div class="band navy"><div class="in two"><div><h1 tabindex="-1">${nm?esc(nm)+', ':''}${nm?hd:hd[0].toUpperCase()+hd.slice(1)}</h1><p>${tx}</p>${w?`<p>What you want most in the next 90 days: <b>${w[0].toLowerCase()+w.slice(1).replace("I'm","you're").replace(' for me',' for you').replace(' my ',' your ')}</b>.</p>`:''}<a class="btn" href="#next" data-jump>${x.h.replace("Your next step: ","").replace(/^./,q=>q.toUpperCase())}</a><p class="fact">This is a self-assessment based on your own answers. It is not a CQC decision, and it can't predict one.</p></div><div class="dialbox">${dial(c.n)}<div class="bars">${bars(c.ar)}</div></div></div></div>
+ <div class="band"><div class="in"><h2>${c.low.length?`Your first ${['','action','two actions','three actions'][c.low.length]}`:'Now put your answers to the test'}</h2>${t.length?`<p>You've already tried ${t.length>1?t.slice(0,-1).join(', ')+' and '+t.at(-1):t[0]}. These are smaller and more specific, so you can start them this week.</p>`:'<p>These are small enough to start this week.</p>'}<div class="acts">${c.low.length?c.low.map(l=>`<div><h3>${l.g}</h3><p>${l.d}</p></div>`).join(''):`<div><h3>Ask someone else to answer</h3><p>Give the same ten questions to your manager and your nominated individual. Where their answers differ from yours, look closer.</p></div>`}</div>
+ <p style="margin-top:14px"><button class="btn" data-copy>Copy my results</button> <span id="copied" role="status"></span></p></div></div>
+ <div class="band cream next" id="next"><div class="in two" style="align-items:start"><div><h2>${x.h}</h2><p>${PROOF[st.type]||"I spent fifteen years as a CQC Registered Manager, so I know what it takes to keep standards up and still run the service."} ${FIT[c.route]}</p><p>${x.p}</p><p>${x.p2}</p><a class="btn" href="${x.u}" target="_blank" rel="noopener">${x.b}</a><p style="margin:12px 0 0">${x.s}</p></div><div><h3>What happens next</h3><ol style="padding-left:1.2em;margin:0">${x.n.map(q=>`<li style="margin-bottom:10px">${q}</li>`).join('')}</ol>${c.low.length?`<p style="margin-top:20px"><b>P.S.</b> Whatever you decide, start the first action this week: ${c.low[0].d}</p>`:''}</div></div></div>`}
+
+function start(t){id=crypto.randomUUID();st.ans={};st.type=t;st.i=0;show('details')}
+$('dform').onsubmit=e=>{e.preventDefault();const ok=$('fname').value.trim(),em=/^\S+@\S+\.\S+$/.test($('email').value.trim());$('derr').textContent=!ok?'Please enter your first name.':!em?'Please enter a valid email address.':!$('role').value?'Please choose your role.':'';if(ok&&em&&$('role').value){post('start');show('quiz')}else $(!ok?'fname':!em?'email':'role').focus()};
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+ if('priv'in b.dataset){$('priv').hidden=!$('priv').hidden;return}
+ if(b.dataset.start)start(b.dataset.start);else if(b.dataset.go)show('home');
+ else if('back'in b.dataset)step(-1);
+ else if(b.classList.contains('opt')){const v=+b.dataset.v,m=M[st.i-10];if(m?.multi){let a=st.ans[st.i]||[];a=a.includes(v)?a.filter(x=>x!==v):v===5?[5]:[...a.filter(x=>x!==5),v];st.ans[st.i]=a;drawQ();$('qbox').querySelector(`[data-v="${v}"]`).focus()}else{st.ans[st.i]=v;step(1)}}
+ else if('next'in b.dataset){const m=M[st.i-10];if(m.multi&&!st.ans[st.i]?.length)return $('qerr').textContent='Please choose at least one.';else if(m.text)st.ans[st.i]=$('s_else').value.trim();step(1)}
+ else if('copy'in b.dataset){const c=calc(),t=`Will our CQC application come back? Our result: ${c.n} out of 100\n`+AREAS.map((a,i)=>`${a}: ${c.ar[i]}%`).join('\n')+(c.low.length?'\n\nWhat to do first:\n'+c.low.map(l=>`- ${l.g}. ${l.d}`).join('\n'):'')+'\n\nThis is a self-check, not a CQC decision.\nFree from the Well-Led Network, by Yeukai Kajidori: https://www.welllednetwork.com/blog';try{await navigator.clipboard.writeText(t);$('copied').textContent='Copied'}catch{$('copied').textContent="Couldn't copy. Select the text on the page instead."}}});
+document.querySelectorAll('[data-pick]').forEach(e=>e.innerHTML=`<b>What do you want to open? Choose one to start.</b><div class="g">${[['Homecare','Homecare'],['Supported living','Supported living'],['Care home','A care home'],['Another type of service','Something else']].map(([v,t])=>`<button class="btn" data-start="${v}">${t}</button>`).join('')}</div>`);
+document.addEventListener('click',e=>{if(e.target.closest('[data-jump]')){e.preventDefault();$('next').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}});
+document.querySelector('[data-dial]').innerHTML=dial(55);document.querySelector('[data-bars]').innerHTML=bars([67,63,33]);
+}</script></body></html>
