@@ -246,6 +246,20 @@ def is_mobile(phone: str) -> bool:
     return digits.startswith("07") or digits.startswith("447")
 
 
+# 30 Dec 2026, Yeukai: every CQC lead is sent the free assessment automatically (Shorby link, counted as source "radar").
+CHECK_URL = "https://shor.by/prove-it-radar"
+CHECK_LINE = ("The review covers what CQC found. To see how the rest of your service stands up, here is a free "
+              f"three minute check that gives you a score straight away: {CHECK_URL}")
+_CALL = "If one of the three hits home, reply"
+
+
+def add_check(body: str) -> str:
+    """Puts the assessment line in a radar first email, once. Also used at sending time, for emails drafted earlier."""
+    if CHECK_URL in body or _CALL not in body:
+        return body
+    return body.replace(_CALL, f"{CHECK_LINE}\n\n{_CALL}", 1)
+
+
 def _first_fix(rv: dict) -> str:
     """The first fix in full: title, the steps to start this week, and how they will know it is working."""
     fixes = rv.get("fixes") or []
@@ -286,7 +300,7 @@ def email_body(p: dict, rv: dict, review_link: str, video_link: str = "") -> str
         "Kind regards\nYeukai Kajidori\nFounder, Well-Led Network™\nCreator of the Well-Led and Safe Supported Living Framework\nhttps://www.welllednetwork.com/blog\nWork with me: https://shor.by/wln-work-with-me\nThe Kajidori Collective Ltd",
         WHATSAPP_PS,
     ]
-    return "\n\n".join(parts)
+    return add_check("\n\n".join(parts))
 
 
 def whatsapp_text(p: dict, rv: dict, review_link: str) -> str:

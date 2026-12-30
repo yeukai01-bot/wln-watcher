@@ -161,6 +161,8 @@ def build(step: str, s: dict, today: date) -> str | None:
                       "sent you reached you. If you can't find it, just reply and I'll send it straight back."]
         parts += ["It picks out the three things I would fix first in the next 30 days. If you have a minute, I'd love "
                   "to know which of the three feels most pressing for you.",
+                  "And if you'd like to see how the rest of your service stands up, this free three minute check gives you "
+                  "a score and your first three actions: https://shor.by/prove-it-radar",
                   "If it's easier to talk than type, reply with a time that suits and I'll call you. Twenty minutes is plenty."]
     elif step == "fu2":
         rd = parse_report_date(s.get("report_date", ""))

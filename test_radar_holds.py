@@ -177,6 +177,10 @@ import review
 body = review.email_body({"location_name": "Test Home", "report_date": "1 December 2026", "service_type": "Care home", "rating": "Requires improvement"},
                          {"stakes": "", "hook": "", "fixes": [{"title": "T", "steps": ["a", "b", "c"], "proof": "p"}]}, "https://x/r/1/2")
 assert "Founder, Well-Led Network\u2122\nCreator" in body
+assert body.count(review.CHECK_URL) == 1 and review.add_check(body) == body and "short, free review" in body
+assert body.index("The full review") < body.index(review.CHECK_URL) < body.index('reply "call"')
+old = body.replace(review.CHECK_LINE + "\n\n", ""); assert review.CHECK_URL not in old and review.add_check(old) == body
+assert followups.build("fu1", {"service": "Test Home"}, radar_auto.date(2026, 12, 30)).count("prove-it-radar") == 1
 assert "Founder, Well-Led Network\u2122\nCreator" in followups.SIGNATURE
 sent_msgs = []
 class SMTP:

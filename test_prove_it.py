@@ -40,6 +40,10 @@ p.handle(st, {**fin, "id": "b" * 36, "optin": False}, tg.append); assert len(con
 t = p.handle(st, {**fin, "id": "c" * 36, "email": "t@example.com"}, tg.append); assert tg[-1].startswith("TEST: ") and t[0]["detail"]["brevo"].startswith("skipped")
 p.handle(st, {**fin, "id": "e" * 36, "role": "Deputy or senior"}, tg.append); assert "Share with their director" in tg[-1] and "PRIORITY" not in tg[-1]
 p.handle(st, {**fin, "id": "f" * 36, "v": 1}, tg.append); assert "3. Do you check that completed actions actually worked?\n   No, or not sure" in tg[-1]
+g = {**fin, "rating": "Good", "help": 1, "due": 0}
+p.handle(st, {**g, "id": "g" * 36, "email": "t2@example.com"}, tg.append); assert "Inspection Readiness Sprint" in tg[-1] and "PRIORITY" in tg[-1] and "next three months: Yes" in tg[-1]
+p.handle(st, {**g, "id": "h" * 36, "email": "t3@example.com", "due": 1}, tg.append); assert "Well-Led Inner Circle" in tg[-1]
+p.handle(st, {**g, "id": "i" * 36, "email": "t4@example.com", "help": 0}, tg.append); assert "Well-Led Inner Circle" in tg[-1]
 for bad in ({**fin, "scores": [9] * 10}, {**fin, "scores": [1]}, {**fin, "email": "x"}, {**fin, "website": "spam"}, None, [], {**fin, "id": "1"}):
     assert p.handle(st, bad, tg.append)[1] == 400
 def boom(*a): raise RuntimeError

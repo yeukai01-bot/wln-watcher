@@ -182,6 +182,7 @@ def _notify_once(store, send, key: str, today: date, text: str) -> None:
 def send_emails(store, send, today: date, sender=None, imap_factory=None, hold_loader=None, enforcement_check=None) -> str:
     import followups
     import holds as holdlib
+    import review
 
     todo = due(store, today, cap=None)   # the daily cap is applied after holds, so a held lead does not use a slot
     done = _get(store, DONE, {})
@@ -234,6 +235,7 @@ def send_emails(store, send, today: date, sender=None, imap_factory=None, hold_l
                     print(f"[radar hold] SKIPPED {name} ({p['email']}): live enforcement in the CQC report: {p['enforcement']}")
                     held.append(f"{name} ({p['email']}): live enforcement, {p['enforcement']}")
                     continue
+                p["body"] = review.add_check(p["body"])   # emails drafted before the assessment line was added
                 sender(p)
             except Exception as exc:
                 skipped.append(f"{p.get('code', '')} {name} ({type(exc).__name__})")

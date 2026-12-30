@@ -58,7 +58,8 @@ WANT = ["Feel ready if CQC calls", "Move from Requires Improvement to Good", "Pr
 TRIED = ["Buying policies or templates", "More audits", "Staff training", "A mock inspection or consultant",
          "Doing it all myself", "Nothing yet"]
 HELP = ["Tools I can use myself", "A group with live sessions", "One-to-one support for my service"]
-ROUTES = {"A": "Strategy Call (RI to Good)", "B": "Readiness Consultation", "C": "Well-Led Inner Circle",
+DUE = ["Yes, I think so", "No, or not sure", "We've just had one"]
+ROUTES = {"S": "Inspection Readiness Sprint", "A": "Strategy Call (RI to Good)", "B": "Readiness Consultation", "C": "Well-Led Inner Circle",
           "E": "Share with their director, plus the WhatsApp group"}
 
 
@@ -103,7 +104,8 @@ def parse(p: dict) -> dict | None:
         got = [a[i] for i, q in enumerate(QUESTIONS) if q[0] == area]
         rec["areas"][area] = int(sum(got) / (len(got) * 2) * 100 + 0.5)
     rec.update(role=_clean(p.get("role"), 40), type=_clean(p.get("type"), 40), rating=_clean(p.get("rating"), 40),
-               want=_pick(WANT, p.get("want")), help=_pick(HELP, p.get("help")), message=_clean(p.get("message"), 1000))
+               want=_pick(WANT, p.get("want")), help=_pick(HELP, p.get("help")), message=_clean(p.get("message"), 1000),
+               due=_pick(DUE, p.get("due")))
     tried = p.get("tried") if isinstance(p.get("tried"), list) else []
     rec["tried"] = [t for t in (_pick(TRIED, i) for i in tried[:6]) if t]
     below = rec["rating"] in ("Requires Improvement", "Inadequate")
@@ -111,13 +113,16 @@ def parse(p: dict) -> dict | None:
         rec["route"] = "E" if rec["role"] not in DECIDES else "A" if below else "B"
     else:
         rec["route"] = "C"
+    if rec["due"] == DUE[0] and not below and rec["help"] != HELP[0] and rec["role"] in DECIDES:
+        rec["route"] = "S"   # an inspection is expected and they want more than tools
     return rec
 
 
 def as_text(r: dict) -> str:
-    head = ("TEST: " if r["test"] else "") + ("PRIORITY: " if r["route"] == "A" else "")
+    head = ("TEST: " if r["test"] else "") + ("PRIORITY: " if r["route"] in "AS" else "")
     lines = [f"{head}New assessment, {r['score']} out of 100", f"{r['name']}, {r['email']}",
              f"{r['role']}, {r['type']}, rated {r['rating']}", "",
+             *([f"Expecting an inspection in the next three months: {r['due']}"] if r.get("due") else []),
              f"Wants most: {r['want'] or 'not given'}", f"Already tried: {', '.join(r['tried']) or 'not given'}",
              f"Help that would suit: {r['help'] or 'not given'}", f"In their words: {r['message'] or 'nothing added'}",
              f"Sent to: {ROUTES[r['route']]}", f"Came from: {r['source']}",
@@ -242,10 +247,10 @@ def command(text: str, store, send_document) -> str | None:
             return "No finished assessments yet."
         f = io.StringIO()
         w = csv.writer(f)
-        w.writerow(["Date", "Name", "Email", "Role", "Service", "Rating", "Score", *AREAS, "Wants most", "Already tried",
+        w.writerow(["Date", "Name", "Email", "Role", "Service", "Rating", "Inspection expected", "Score", *AREAS, "Wants most", "Already tried",
                     "Help wanted", "Message", "Sent to", "Came from", "Marketing opt-in", *[f"Question {i}" for i in range(1, 11)]])
         for r in done:
-            w.writerow([_cell(x) for x in [r["at"][:16].replace("T", " "), r["name"], r["email"], r["role"], r["type"], r["rating"],
+            w.writerow([_cell(x) for x in [r["at"][:16].replace("T", " "), r["name"], r["email"], r["role"], r["type"], r["rating"], r.get("due", ""),
                         r["score"], *[r["areas"][a] for a in AREAS], r["want"], ", ".join(r["tried"]), r["help"], r["message"],
                         ROUTES[r["route"]], r["source"], "yes" if r["optin"] else "no", *[f"{q} {a}" for q, a in answers(r)]]])
         send_document("assessment-leads.csv", f.getvalue(), "Every finished assessment")
