@@ -901,6 +901,17 @@ def consultant_new():
     return _check_submit(care_claims.handle_consultant)
 
 
+@app.post("/care-finder/notice")
+def care_finder_notice():
+    """A listing update or review is waiting in the admin screen. See care_claims.py."""
+    import care_claims
+
+    if (request.content_length or 0) > 1000:
+        abort(413)
+    result, code = care_claims.notice(store, request.get_json(silent=True), telegram.send_message)
+    return (jsonify(result), code)
+
+
 @app.post("/admin-code")
 def admin_code():
     """Sends Yeukai the sign-in code for his private admin screen. See care_claims.py."""

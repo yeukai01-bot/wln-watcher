@@ -99,3 +99,35 @@ def _email_code(text: str) -> None:
                           "subject": "Your WLN admin sign-in code", "textContent": text})
     if res.status_code >= 300:
         raise RuntimeError(f"Brevo said {res.status_code}")
+
+
+# A short nudge that something is waiting in the admin screen. Fixed wording, so the public endpoint can't be used to send him messages.
+NOTICES = {
+    "update": ("sent changes to its listing.", "updates"),
+    "review": ("has a new review to check.", "reviews"),
+    "featured": ("has paid for a Featured place. It's switched on.", "listings"),
+    "ending": ("has a Featured place that won't renew. It stays up until the paid time ends.", "listings"),
+    "late": ("missed a Featured payment. Stripe will try the card again.", "listings"),
+    "ended": ("no longer has a Featured place.", "listings"),
+    "rating": ("is no longer rated Good or Outstanding, so its Featured place is down and won't renew. Please refund any unused whole months in Stripe.", "listings"),
+    "problem": ("paid for a Featured place, but it couldn't be switched on. Please check the payment in Stripe.", "listings"),
+}
+
+
+def notice(store, payload, notify) -> tuple[dict, int]:
+    p = payload if isinstance(payload, dict) else {}
+    kind, site, service = p.get("kind"), {"sw": "South West", "tv": "Thames Valley"}.get(p.get("site")), pi._clean(p.get("service"), 120)
+    if kind not in NOTICES or not site or not service or re.search(r"https?:|www\.|[<>]", service):
+        return {"ok": False}, 400
+    if store.r:
+        n = store.r.incr("wln:care_notices")
+        if n == 1:
+            store.r.expire("wln:care_notices", 3600)
+        if n > 30:
+            return {"ok": False}, 429
+    try:
+        notify(f"{site} Care Finder\n{service} {NOTICES[kind][0]}\n\nOpen your admin screen: https://wln-admin.pages.dev/{NOTICES[kind][1]}?site={p['site']}")
+    except Exception as exc:
+        print(f"[care-notice] failed: {type(exc).__name__}")
+        return {"ok": False}, 503
+    return {"ok": True}, 200

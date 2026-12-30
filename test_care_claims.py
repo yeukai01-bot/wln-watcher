@@ -31,4 +31,8 @@ c._email_code = broken
 assert c.send_admin_code(S, {"code": "12345678"}, broken)[1] == 503
 for bad in ({"code": "1234567"}, {"code": "http://x"}, {}, None, {"code": "12345678 pay me"}):
     assert c.send_admin_code(S, bad, got.append)[1] == 400
+got.clear()
+assert c.notice(S, {"kind": "review", "site": "sw", "service": "A Care, Bath"}, got.append)[1] == 200 and "A Care, Bath has a new review" in got[0]
+for bad in ({}, None, {"kind": "x", "site": "sw", "service": "A"}, {"kind": "review", "site": "zz", "service": "A"}, {"kind": "review", "site": "sw", "service": "see http://x"}):
+    assert c.notice(S, bad, got.append)[1] == 400
 print("ok")
