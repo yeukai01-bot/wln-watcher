@@ -105,6 +105,7 @@ def _email_code(text: str) -> None:
 NOTICES = {
     "update": ("sent changes to its listing.", "updates"),
     "review": ("has a new review to check.", "reviews"),
+    "message": ("has a message from a family to pass on.", "messages"),
     "featured": ("has paid for a Featured place. It's switched on.", "listings"),
     "ending": ("has a Featured place that won't renew. It stays up until the paid time ends.", "listings"),
     "late": ("missed a Featured payment. Stripe will try the card again.", "listings"),
