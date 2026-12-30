@@ -21,4 +21,14 @@ k = {"id": "c" * 20, "name": "Jo Test", "email": "jo@example.com", "phone": "077
 assert "New consultant sign-up" in c.consultant_text(c.parse_consultant(k)) and c.parse_consultant({**k, "help": ""}) is None
 assert "Prices: 32 an hour" in c.text(c.parse({**OK, "prices": "32 an hour"}))
 assert t.post("/consultants/new", json={}).status_code == 400
+class S:
+    r = None
+got = []
+c._email_code = lambda text: got.append(text)
+assert c.send_admin_code(S, {"code": "12345678"}, got.append) == ({"ok": True}, 200) and len(got) == 2 and "1234 5678" in got[0]
+def broken(_): raise RuntimeError
+c._email_code = broken
+assert c.send_admin_code(S, {"code": "12345678"}, broken)[1] == 503
+for bad in ({"code": "1234567"}, {"code": "http://x"}, {}, None, {"code": "12345678 pay me"}):
+    assert c.send_admin_code(S, bad, got.append)[1] == 400
 print("ok")

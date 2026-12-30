@@ -901,6 +901,17 @@ def consultant_new():
     return _check_submit(care_claims.handle_consultant)
 
 
+@app.post("/admin-code")
+def admin_code():
+    """Sends Yeukai the sign-in code for his private admin screen. See care_claims.py."""
+    import care_claims
+
+    if (request.content_length or 0) > 200:
+        abort(413)
+    result, code = care_claims.send_admin_code(store, request.get_json(silent=True), telegram.send_message)
+    return (jsonify(result), code)
+
+
 @app.post("/family-care/count")
 def family_care_count():
     """A finished family plan, counted by town with no personal details."""

@@ -68,3 +68,34 @@ def consultant_text(r: dict) -> str:
 
 def handle_consultant(store, payload, notify, ip: str = "") -> tuple[dict, int]:
     return pi.handle(store, payload, notify, ip, parse_fn=parse_consultant, text_fn=consultant_text, key=CONSULTANTS, marketing=False)
+
+
+# Sign-in codes for the private admin screen (wln-admin.pages.dev). They only ever go to Yeukai's own Telegram and email.
+def send_admin_code(store, payload, notify) -> tuple[dict, int]:
+    code = str(payload.get("code", "")) if isinstance(payload, dict) else ""
+    if not re.fullmatch(r"[0-9]{8}", code):
+        return {"ok": False}, 400
+    if store.r:   # stop anyone filling his Telegram with made-up codes
+        n = store.r.incr("wln:admin_codes")
+        if n == 1:
+            store.r.expire("wln:admin_codes", 3600)
+        if n > 20:
+            return {"ok": False}, 429
+    text = f"Your WLN admin sign-in code is {code[:4]} {code[4:]}\nIt works for 10 minutes. If you didn't ask for it, ignore this message and don't share the code."
+    sent = 0
+    for label, send in (("telegram", lambda: notify(text)), ("email", lambda: _email_code(text))):
+        try:
+            send()
+            sent += 1
+        except Exception as exc:
+            print(f"[admin-code] {label} failed: {type(exc).__name__}")
+    return ({"ok": sent > 0}, 200 if sent else 503)
+
+
+def _email_code(text: str) -> None:
+    import briefing
+
+    res = briefing._brevo("POST", "/smtp/email", {"sender": briefing.SENDER, "to": [{"email": briefing.REPLY_TO}],
+                          "subject": "Your WLN admin sign-in code", "textContent": text})
+    if res.status_code >= 300:
+        raise RuntimeError(f"Brevo said {res.status_code}")
