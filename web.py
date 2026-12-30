@@ -155,6 +155,11 @@ def handle_text(text: str) -> str:
         pi = prove_it.command(text, store, telegram.send_document)
         if pi is not None:
             return pi
+        import care_outreach
+
+        co = care_outreach.command(text, store)
+        if co is not None:
+            return co
         import more_checks
 
         mc = more_checks.command(text, store, telegram.send_document)
@@ -867,6 +872,31 @@ def family_care_submit():
     return _check_submit(more_checks.handle_family)
 
 
+@app.post("/family-care/count")
+def family_care_count():
+    """A finished family plan, counted by town with no personal details."""
+    import care_outreach
+
+    if (request.content_length or 0) > 500:
+        abort(413)
+    p = request.get_json(silent=True)
+    care_outreach.count(store, p if isinstance(p, dict) else {})
+    return ("", 204)
+
+
+@app.route("/family-care/yes/<rid>/<tok>", methods=["GET", "POST"])
+def family_care_yes(rid, tok):
+    """The confirm button in a family's plan email. Opening the link changes nothing; pressing the button does."""
+    import care_outreach as co
+
+    html_type = {"Content-Type": "text/html; charset=utf-8", "Referrer-Policy": "no-referrer"}
+    if request.method == "GET":
+        good = bool(os.getenv("APPROVALS_KEY")) and hmac.compare_digest(co.token(rid).encode(), tok.encode())
+        return (co.confirm_page(ask=good), 200 if good else 404, html_type)
+    msg = co.confirm(store, rid, tok, telegram.send_message)
+    return (co.confirm_page(msg or ""), 200 if msg else 404, html_type)
+
+
 @app.route("/call-me", methods=["GET", "POST", "OPTIONS"])
 def call_me():
     """Call-me form: GET shows the page, POST asks Grace (Dialora) to ring the person. See callme.py."""
@@ -1099,6 +1129,12 @@ def health():
         import expert_brief
 
         expert_brief.check_in_background(store, telegram.send_message)
+    except Exception:
+        pass
+    try:  # Care Finder families: one round-up a day at 08:30 UK
+        import care_outreach
+
+        care_outreach.in_background(store, telegram.send_message)
     except Exception:
         pass
     try:  # weekday radar follow-ups from Gmail: list at 08:30 UK, sends at 10:30

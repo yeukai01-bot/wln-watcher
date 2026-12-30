@@ -149,7 +149,9 @@ def handle_app(store, payload, notify, ip=""):
 
 
 def handle_family(store, payload, notify, ip=""):
-    return pi.handle(store, payload, notify, ip, parse_fn=parse_family, text_fn=fam_text, alert_fn=fam_alert, key=FAM_KEY, marketing=False)
+    import care_outreach
+
+    return care_outreach.handle(store, payload, notify, ip)
 
 
 def _csv(head: list, rows: list) -> str:
@@ -169,10 +171,13 @@ def command(text: str, store, send_document) -> str | None:
     fam = t.startswith("famil")
     raw = [json.loads(v) for v in store.r.hvals(FAM_KEY if fam else APP_KEY)] if store.r else []
     if gone:
+        import care_outreach
+
         want = re.sub(r"\s", "", gone.group(1))
         hits = [r for r in raw if re.sub(r"\s", "", r["contact"].lower()) == want]
         for r in hits:
             store.r.hdel(FAM_KEY, r["id"])
+            care_outreach.forget(r)
         return (f"Deleted {len(hits)} from the families list. Delete the email copy in Gmail too." if hits else "No family found with that email or phone number.")
     rows = sorted((r for r in raw if not r.get("test")), key=lambda r: r["at"], reverse=True)
     done = [r for r in rows if r["event"] == "finish"]
