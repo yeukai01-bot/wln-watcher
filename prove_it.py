@@ -7,6 +7,7 @@ Every finished assessment goes to three places, each tried separately so one fai
   1. Redis (wln:prove_it), for the Telegram commands below. The free Render store can be wiped, so it is not the only copy.
   2. An email to kajidoricollective@gmail.com through Brevo with every answer: the permanent record.
   3. A Telegram alert with every answer. Ratings below Good are marked PRIORITY.
+Once connected, it also goes to the growth portal (Muse's follow-up queue) as a signed webhook: see portal_hook.py.
 Only people who tick the marketing box are added to the Brevo list "Assessment Leads".
 Entries using an @example.com address are tests: marked TEST, never added to Brevo or counted.
 
@@ -201,7 +202,7 @@ def _marketing(store, r: dict) -> str:
 
 
 def handle(store, payload, notify, ip: str = "", parse_fn=None, text_fn=None, alert_fn=None, key: str = KEY,
-           marketing: bool = True) -> tuple[dict, int]:
+           marketing: bool = True, portal: str = "") -> tuple[dict, int]:
     text_fn = text_fn or as_text
     r = (parse_fn or parse)(payload)
     if not r:
@@ -231,6 +232,10 @@ def handle(store, payload, notify, ip: str = "", parse_fn=None, text_fn=None, al
     attempt("email", lambda: _email_copy(r, text_fn(r)))
     if marketing:
         attempt("brevo", lambda: _marketing(store, r))
+    if portal:   # growth portal follow-up queue: off until it is connected in Render, see portal_hook.py
+        import portal_hook
+
+        attempt("portal", lambda: portal_hook.enqueue(store, r, notify, portal))
     problems = [f"{k} {v}" for k, v in out.items() if v.startswith("failed")]
     attempt("telegram", lambda: notify((alert_fn or text_fn)(r) + ("\n\nPlease check: " + "; ".join(problems) if problems else "")))
     saved = any(out.get(k) == "ok" for k in ("store", "email", "telegram"))

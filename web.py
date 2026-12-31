@@ -155,6 +155,11 @@ def handle_text(text: str) -> str:
         pi = prove_it.command(text, store, telegram.send_document)
         if pi is not None:
             return pi
+        import portal_hook
+
+        ph = portal_hook.command(text, store, telegram.send_message)
+        if ph is not None:
+            return ph
         import care_outreach
 
         co = care_outreach.command(text, store)
@@ -830,7 +835,7 @@ def prove_it_submit():
     if (request.content_length or 0) > 20000:
         abort(413)
     ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "").split(",")[0].strip()
-    result, code = prove_it.handle(store, request.get_json(silent=True), telegram.send_message, ip)
+    result, code = prove_it.handle(store, request.get_json(silent=True), telegram.send_message, ip, portal="prove_it")
     return (jsonify(result), code)
 
 
@@ -1180,6 +1185,12 @@ def health():
         import expert_brief
 
         expert_brief.check_in_background(store, telegram.send_message)
+    except Exception:
+        pass
+    try:  # assessments waiting to reach the growth portal: try the due ones again
+        import portal_hook
+
+        portal_hook.in_background(store, telegram.send_message)
     except Exception:
         pass
     try:  # Care Finder families: one round-up a day at 08:30 UK
