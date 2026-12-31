@@ -1,6 +1,6 @@
 """Sends finished assessments to the growth portal (Muse's follow-up queue) as a signed webhook.
 
-Off until both settings exist in Render:  PORTAL_WEBHOOK_URL (https only)  and  PORTAL_WEBHOOK_SECRET.
+Off until PORTAL_WEBHOOK_SECRET is set in Render. PORTAL_WEBHOOK_URL (https only) is optional and replaces the address below.
 While off, nothing is sent and nothing is queued. The email copy and Telegram alert never depend on this file.
 
 Each delivery is a POST of JSON, signed so the portal can check it came from here:
@@ -30,6 +30,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+ENDPOINT = "https://growth.sponsorpaycheck.co.uk/api/prove-it/assessment-completed"   # Muse, 31 Dec 2026
 QUEUE, LOG, BUSY = "wln:portal_queue", "wln:portal_log", "wln:portal_busy"
 WAITS = [60, 300, 1800, 7200, 21600, 43200, 86400]   # after try 1, 2, ... ; the 8th failure stops it
 RETRY = {408, 425, 429}
@@ -37,7 +38,7 @@ UK = ZoneInfo("Europe/London")
 
 
 def _cfg() -> tuple[str, str] | None:
-    url, secret = os.getenv("PORTAL_WEBHOOK_URL", "").strip(), os.getenv("PORTAL_WEBHOOK_SECRET", "").strip()
+    url, secret = os.getenv("PORTAL_WEBHOOK_URL", "").strip() or ENDPOINT, os.getenv("PORTAL_WEBHOOK_SECRET", "").strip()
     return (url, secret) if url.startswith("https://") and len(secret) >= 32 else None
 
 
@@ -169,7 +170,7 @@ def command(text: str, store, notify) -> str | None:
     if t not in ("portal", "portal test", "portal retry"):
         return None
     if not _cfg():
-        return "The growth portal is not connected yet. It needs PORTAL_WEBHOOK_URL and PORTAL_WEBHOOK_SECRET in Render."
+        return "The growth portal is not connected yet. It needs PORTAL_WEBHOOK_SECRET (32 characters or more) in Render."
     if not store.r:
         return "The memory store is not available, so I can't check the portal queue."
     if t == "portal test":

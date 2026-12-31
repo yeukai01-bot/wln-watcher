@@ -46,10 +46,8 @@ envVarGroups:
         value: "150"           # pounds a month; posting stops once reached
       - key: DIALORA_CALLBACK_WEBHOOK
         sync: false            # paste in Render: Dialora > Grace Callbacks > Advanced Settings > Call Management webhook URL
-      - key: PORTAL_WEBHOOK_URL
-        sync: false            # the growth portal endpoint from Muse (https). Empty = nothing is sent
       - key: PORTAL_WEBHOOK_SECRET
-        sync: false            # shared signing secret, 32+ characters, the same value in the portal
+        sync: false            # paste in Render: the signing secret from the growth portal settings page. Empty = nothing is sent
       - key: GMAIL_ACCOUNT
         value: kajidoricollective@gmail.com   # Open email opens Gmail compose in this account
 
