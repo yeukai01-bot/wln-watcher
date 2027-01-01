@@ -35,4 +35,12 @@ got.clear()
 assert c.notice(S, {"kind": "review", "site": "sw", "service": "A Care, Bath"}, got.append)[1] == 200 and "A Care, Bath has a new review" in got[0]
 for bad in ({}, None, {"kind": "x", "site": "sw", "service": "A"}, {"kind": "review", "site": "zz", "service": "A"}, {"kind": "review", "site": "sw", "service": "see http://x"}):
     assert c.notice(S, bad, got.append)[1] == 400
+assert got[0] == "South West Care Finder\nA Care, Bath has a new review to check.\n\nOpen your admin screen: https://wln-admin.pages.dev/reviews?site=sw"
+# every kind the consultant directory sends
+for kind, where in {"enquiry": "enquiries", "page": "consultants", "featured": "consultants", "ending": "consultants", "late": "consultants", "ended": "consultants", "problem": "consultants"}.items():
+    got.clear()
+    assert c.notice(S, {"kind": kind, "site": "con", "service": "Ann Test"}, got.append)[1] == 200, kind
+    assert got[0].startswith("Consultant directory\nAnn Test ") and got[0].endswith("https://wln-admin.pages.dev/" + where), got
+for bad in ({"kind": "review", "site": "con", "service": "A"}, {"kind": "enquiry", "site": "sw", "service": "A"}, {"kind": ["enquiry"], "site": "con", "service": "A"}, {"kind": "enquiry", "site": "con", "service": "http://x"}):
+    assert c.notice(S, bad, got.append)[1] == 400, bad
 print("ok")
