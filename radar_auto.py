@@ -5,7 +5,8 @@ Added 8 Dec 2026 at Yeukai's request ("I only want to come in when I have to mak
 First emails (on by default):
   * Each weekday from 09:30 UK (changed 15 Dec 2026 from 09:00, so Lead Generation can set holds first), the
     wln-followups-send cron job sends every radar first email that is
-    still waiting by hand: radar leads from the last RECENT_DAYS days that may be emailed (company number +
+    still waiting by hand: radar leads from the last RECENT_DAYS working days
+    (weekends and bank holidays are not counted) that may be emailed (company number +
     email found), are not queued in SalesBlink, not a one-off review, not held, not suppressed, and not
     already in Gmail Sent. Same text the bot drafted (the free Report Review email), from Yeukai's Gmail.
   * Holds (15 Dec 2026): before sending, the job reads the holds Lead Generation wrote in Gmail (see holds.py: a
@@ -93,7 +94,8 @@ def eligible(p: dict, suppressed: set, today: date) -> bool:
         day = datetime.strptime(p.get("radar_date", ""), "%Y-%m-%d").date()
     except ValueError:
         return False
-    return (today - day).days <= RECENT_DAYS
+    import bank_holidays
+    return bank_holidays.working_days_since(day, today) <= RECENT_DAYS
 
 
 def due(store, today: date, cap: int | None = DAILY_CAP) -> list[dict]:

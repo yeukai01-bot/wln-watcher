@@ -49,3 +49,12 @@ def for_year(y: int) -> set[date]:
 
 def is_bank_holiday(d: date) -> bool:
     return d in EXTRA or (d in for_year(d.year) and d not in REMOVED)
+
+
+def is_working_day(d: date) -> bool:
+    return d.weekday() < 5 and not is_bank_holiday(d)
+
+
+def working_days_since(start: date, today: date) -> int:
+    """Working days after start, up to and including today. 0 when today is start or earlier."""
+    return sum(is_working_day(start + timedelta(days=n)) for n in range(1, (today - start).days + 1))

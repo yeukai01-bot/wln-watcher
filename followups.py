@@ -695,6 +695,11 @@ def _batch_text(store, batch: dict, heading: str) -> str:
 
 
 def announce(store, send, today: date) -> str:
+    import bank_holidays
+    if bank_holidays.is_bank_holiday(today):   # an empty list for today, so this is said once and nothing can send
+        _set(store, BATCH, {"date": today.isoformat(), "items": [], "sent_done": False})
+        send("Bank holiday: no radar emails are being sent today. Any that are due will be checked on the next working day.")
+        return "bank holiday, no sends"
     due = plan(store, today)
     batch = {"date": today.isoformat(), "items": [{**d, "code": f"F{i}"} for i, d in enumerate(due, 1)], "sent_done": False}
     _set(store, BATCH, batch)
