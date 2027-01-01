@@ -13,7 +13,7 @@ First emails (on by default):
     match, logging each skip. It also skips any service whose CQC report says enforcement action is live.
     If the holds cannot be read it sends nothing and tries again on the next 15 minute run.
   * At most DAILY_CAP a day, 20 seconds apart. Once sent, the existing follow-up series (followups.py)
-    finds them in Gmail Sent and carries on: day 2, 7, 28, 45. Replies stop everything.
+    finds them in Gmail Sent and carries on: day 2 and day 7 (maximum 2). Replies stop everything.
   * The morning radar message says which ones will go; "hold P2" keeps one back, "radar auto off" stops all.
 
 Printed letters (OFF until Yeukai turns them on, because they cost money):
@@ -236,14 +236,20 @@ def send_emails(store, send, today: date, sender=None, imap_factory=None, hold_l
                     held.append(f"{name} ({p['email']}): live enforcement, {p['enforcement']}")
                     continue
                 p["body"] = review.add_check(p["body"])   # emails drafted before the assessment line was added
-                sender(p)
+                sent_id = sender(p)
             except Exception as exc:
                 skipped.append(f"{p.get('code', '')} {name} ({type(exc).__name__})")
                 continue
             p["auto_sent_at"], p["status"] = int(time.time()), "sent"
+            import send_log
+            logged = send_log.record(store, p["email"], p["subject"], "first", sent_id, persist_gmail=sender is _send)
             why = log_to_sam(p)
             p["sam_logged"] = not why
             store.put_prospect(p)
+            if not logged:
+                sent.append(f"{name} ({p['email']})")
+                send("Render sent an email but could not fully log it. No further radar emails will be sent in this batch. Check the Render logs and Gmail.")
+                break
             if why:
                 sam_fail.append(why)
             sent.append(f"{name} ({p['email']})")

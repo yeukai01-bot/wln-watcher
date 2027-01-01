@@ -15,6 +15,8 @@ from store import Store
 
 
 def main() -> int:
+    print(f"[radar follow-ups] maximum {followups.MAX_FOLLOWUPS} follow-ups per person; last step {followups.LAST}; "
+          "send logs: Render logs, Redis and Gmail label WLN auto-sent", flush=True)
     store = Store()
     try:
         print("[radar follow-ups]", followups.tick(store, telegram.send_message, can_send=True))

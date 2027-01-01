@@ -693,6 +693,14 @@ def mark_done(aid: str):
     return jsonify({"ok": True})
 
 
+@app.get("/auto-sent")
+def auto_sent_logs():
+    if not _key_ok():
+        abort(403)
+    import send_log
+    return jsonify(send_log.entries(store))
+
+
 @app.get("/prospects")
 def list_prospects():
     if not _key_ok():

@@ -69,9 +69,10 @@ WHATSAPP_PS = ("P.S. Want quick answers to your CQC questions? Join the Well-Led
                "care leaders. Managers post their questions and I answer them there: https://shor.by/wln-whatsapp")
 OPT_OUT = "If you'd rather not hear from me again, just reply 'remove' and I won't contact you."
 
-STEPS = [("fu1", 2), ("fu2", 7), ("fu3", 28), ("fu4", 45)]
-NEXT = {"fu1": "fu2", "fu2": "fu3", "fu3": "fu4"}
-LAST = "fu4"
+STEPS = [("fu1", 2), ("fu2", 7)]
+NEXT = {"fu1": "fu2"}
+LAST = "fu2"
+MAX_FOLLOWUPS = 2
 STEP_NAMES = {"fu1": "day 2, which point matters most", "fu2": "day 7, the CQC dates + free draft check",
               "fu3": "day 28, one habit once the plan is in", "fu4": "day 45, how is the plan going (last note)"}
 
@@ -151,6 +152,8 @@ def _hello(s: dict) -> str:
 
 def build(step: str, s: dict, today: date) -> str | None:
     """The body for one follow-up, or None if it no longer makes sense to send it."""
+    if step not in ("fu1", "fu2", "old"):
+        return None
     parts = [_hello(s)]
     if step == "fu1":
         if s.get("review_url"):
@@ -221,7 +224,7 @@ def build(step: str, s: dict, today: date) -> str | None:
                   "and either way I wish you and the team well."]
     else:
         return None
-    if step not in (LAST, "old"):
+    if step not in ("fu4", "old"):
         parts.append(OPT_OUT)
     parts += [SIGNATURE, WHATSAPP_PS]
     return "\n\n".join(parts)
@@ -403,8 +406,70 @@ def send_email(s: dict, body: str) -> str:
 
 # ------------------------------------------------------------------ planning
 
+def followup_count(store, s: dict, addr: str | None = None) -> int:
+    """Count every recorded follow-up, including older check-ins and historical fu3/fu4."""
+    e = str(addr or s.get("email") or "").strip().lower()
+    recorded = 0
+    allst = states(store)
+    matches = {}
+    for k, v in allst.items():
+        if str(k).strip().lower() == e or str(v.get("email", "")).strip().lower() == e:
+            matches[str(k).strip().lower() + "|" + str(v.get("email", ""))] = len(v.get("steps", {}) or {})
+    recorded = sum(matches.values()) if matches else 0
+    if not matches:
+        recorded = len(s.get("steps", {}) or {})
+    import send_log
+    return max(recorded, send_log.followup_count_for(store, e))
+
+
+def limit_reason(store, s: dict, step: str, addr: str | None = None) -> str | None:
+    if step not in ("fu1", "fu2", "old"):
+        return "follow-up step is no longer allowed: " + str(step)
+    count = followup_count(store, s, addr)
+    if count >= MAX_FOLLOWUPS:
+        return "maximum of 2 follow-ups reached"
+    e = str(addr or s.get("email") or "").strip().lower()
+    previous = set(s.get("steps", {}) or {})
+    for k, v in states(store).items():
+        if str(k).strip().lower() == e or str(v.get("email", "")).strip().lower() == e:
+            previous.update((v.get("steps", {}) or {}).keys())
+    import send_log
+    for entry in send_log.entries(store):
+        if entry.get("recipient") == e and entry.get("step") != "first":
+            previous.add(entry.get("step"))
+    if step == "old":
+        return "already had a follow-up" if count or previous else None
+    if previous & {"fu2", "fu3", "fu4", "old"}:
+        return "follow-up series already finished"
+    if step in previous:
+        return "this follow-up was already sent"
+    return None
+
+
+def gmail_limit_reason(m, store, s: dict, addr: str) -> str | None:
+    """Include radar follow-ups visible in Gmail Sent that may be missing from Render's store."""
+    phrases = [
+        "I know the week after a CQC report lands is a heavy one",
+        "One quick thing so it doesn't pass you by",
+        "By now your action plan is probably with CQC",
+        "I wanted to check in now your action plan has had a few weeks to bed in",
+        "A while back I sent you a short, free review",
+    ]
+    # IMAP search used by this job removes double quotes, so search each phrase separately.
+    count = set()
+    for phrase in phrases:
+        for n in _search(m, f"in:sent to:{addr} {phrase}"):
+            count.add(n)
+    if len(count) >= MAX_FOLLOWUPS:
+        return "Gmail Sent shows maximum of 2 follow-ups reached"
+    return None
+
+
 def next_step(s: dict, today: date) -> str | None:
     if s.get("stopped"):
+        return None
+    done = s.get("steps", {}) or {}
+    if len(done) >= MAX_FOLLOWUPS or set(done) & {"fu2", "fu3", "fu4", "old"}:
         return None
     first = datetime.fromtimestamp(s["first_sent"], UK).date()
     age = (today - first).days
@@ -476,6 +541,8 @@ def plan(store, today: date | None = None, imap_factory=None) -> list[dict]:
                 continue
             put_state(store, s)
             step = next_step(s, today)
+            if step and limit_reason(store, s, step, e):
+                step = None
             if step:
                 due.append({"email": e, "step": step})
     finally:
@@ -507,7 +574,7 @@ def older_candidates(store, imap_factory=None) -> list[str]:
                 cands[e] = _gmail_prospect(e, g)
         for e, p in cands.items():
             s = allst.get(e) or {"email": e, "steps": {}}
-            if s.get("stopped") or s.get("steps"):
+            if s.get("stopped") or s.get("steps") or limit_reason(store, s, "old", e):
                 continue
             s.update({"name": p.get("registered_manager") or s.get("name", ""),
                       "service": p.get("location_name") or s.get("service", ""),
@@ -558,7 +625,13 @@ def send_older(store, send, today: date, imap_factory=None, sender=None) -> str:
     m = (imap_factory or _imap)()
     try:
         for e in todo:
-            s = allst.get(e)
+            s = states(store).get(e)
+            if s and limit_reason(store, s, "old", e):
+                reason = limit_reason(store, s, "old", e)
+                print(f"[radar follow-ups] rejected older check-in for {e}: {reason}", flush=True)
+                skipped.append(f"{s.get('name') or e} ({reason})")
+                done.add(e)
+                continue
             if not s or s.get("stopped") or s.get("steps"):
                 done.add(e)
                 continue
@@ -569,6 +642,12 @@ def send_older(store, send, today: date, imap_factory=None, sender=None) -> str:
                 put_state(store, s)
                 skipped.append(f"{s.get('name') or e} ({why})")
                 continue
+            extra = gmail_limit_reason(m, store, s, s["email"])
+            if extra:
+                done.add(e)
+                print(f"[radar follow-ups] rejected older check-in for {e}: {extra}", flush=True)
+                skipped.append(f"{s.get('name') or e} ({extra})")
+                continue
             try:
                 mid = sender(s, build("old", s, today))
             except Exception as exc:
@@ -578,7 +657,12 @@ def send_older(store, send, today: date, imap_factory=None, sender=None) -> str:
             s.setdefault("steps", {})["old"] = int(time.time())
             s["stopped"] = "older one-off check-in sent"
             s["refs"] = [x for x in (s.get("refs") or [s.get("orig_msgid")]) if x] + [mid]
+            import send_log
+            logged = send_log.record(store, s["email"], subject_for(s), "old", mid, persist_gmail=sender is send_email)
             put_state(store, s)
+            if not logged:
+                send("Render sent an email but could not fully log it. No further emails will be sent in this batch. Check the Render logs and Gmail.")
+                break
             sent.append(f"{s.get('name') or e}, {s.get('service', '')}")
             time.sleep(20)
     finally:
@@ -634,9 +718,18 @@ def send_batch(store, send, today: date, imap_factory=None, sender=None) -> str:
     m = (imap_factory or _imap)()
     try:
         for it in batch["items"]:
-            if it.get("held") or it.get("sent"):
+            if it.get("sent"):
                 continue
-            s = allst.get(it["email"])
+            s = states(store).get(it["email"])
+            reason = limit_reason(store, s or {"email": it["email"]}, it.get("step"), it["email"])
+            if reason:
+                it["done"] = True
+                it["rejected"] = reason
+                print(f"[radar follow-ups] rejected {it.get('code', '')} {it.get('step')} for {it['email']}: {reason}", flush=True)
+                skipped.append(f"{it.get('code', '')} ({reason})")
+                continue
+            if it.get("held"):
+                continue
             if not s or s.get("stopped") or it["step"] in s.get("steps", {}):
                 it["sent"] = it["step"] in (s or {}).get("steps", {})
                 it["done"] = True
@@ -647,6 +740,13 @@ def send_batch(store, send, today: date, imap_factory=None, sender=None) -> str:
                 put_state(store, s)
                 skipped.append(f"{it['code']} ({why})")
                 continue
+            extra = gmail_limit_reason(m, store, s, s["email"])
+            if extra:
+                it["done"] = True
+                it["rejected"] = extra
+                print(f"[radar follow-ups] rejected {it.get('code', '')} {it.get('step')} for {s['email']}: {extra}", flush=True)
+                skipped.append(f"{it.get('code', '')} ({extra})")
+                continue
             body = build(it["step"], s, today)
             if not body:
                 continue
@@ -656,9 +756,17 @@ def send_batch(store, send, today: date, imap_factory=None, sender=None) -> str:
                 skipped.append(f"{it['code']} (send failed: {_why(exc)})")
                 continue
             s.setdefault("steps", {})[it["step"]] = int(time.time())
+            if it["step"] == LAST or len(s["steps"]) >= MAX_FOLLOWUPS:
+                s["stopped"] = "follow-up series finished after 2 follow-ups" if len(s["steps"]) >= MAX_FOLLOWUPS else "follow-up series finished after fu2"
             s["refs"] = [x for x in (s.get("refs") or [s.get("orig_msgid")]) if x] + [mid]
+            import send_log
+            logged = send_log.record(store, s["email"], subject_for(s), it["step"], mid, persist_gmail=sender is send_email)
             put_state(store, s)
             it["sent"] = True
+            if not logged:
+                sent.append(f"{it['code']} {s.get('name') or s['email']}, {s.get('service', '')}")
+                send("Render sent an email but could not fully log it. No further emails will be sent in this batch. Check the Render logs and Gmail.")
+                break
             sent.append(f"{it['code']} {s.get('name') or s['email']}, {s.get('service', '')}")
             time.sleep(20)  # space the sends out
     finally:
