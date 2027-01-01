@@ -58,7 +58,7 @@ HELP = (
     "sent P1 P3 records that you sent those.\n"
     "leads shows today's radar list and what has been sent.\n"
     "remove name@example.com stops the radar ever drafting to that address again.\n"
-    "Follow-ups (weekdays, from your Gmail, as replies in the same thread: day 2, day 7, day 28): the list comes at 08:30, "
+    "Follow-ups (weekdays, from your Gmail, as replies in the same thread: day 2 and day 7): the list comes at 08:30, "
     "they go at 10:30. hold F2 keeps one back today; fu stop F2 ends that series; fu preview F1 shows the email; "
     "fu shows the status; fu check works out today's list now; fu pause / fu resume. A reply, bounce or remove stops them.\n"
     "review <CQC link> writes a free Report Review, email and video for any service, e.g. review https://www.cqc.org.uk/location/1-123456789\n\n"

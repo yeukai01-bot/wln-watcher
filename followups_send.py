@@ -8,13 +8,18 @@ The reply service still builds and announces the list at 08:30; this only sends 
 from __future__ import annotations
 
 import sys
+from datetime import datetime
 
+import bank_holidays
 import followups
 import telegram_io as telegram
 from store import Store
 
 
 def main() -> int:
+    if bank_holidays.is_bank_holiday(datetime.now(followups.UK).date()):
+        print("bank holiday, no sends", flush=True)
+        return 0
     print(f"[radar follow-ups] maximum {followups.MAX_FOLLOWUPS} follow-ups per person; last step {followups.LAST}; "
           "send logs: Render logs, Redis and Gmail label WLN auto-sent", flush=True)
     store = Store()

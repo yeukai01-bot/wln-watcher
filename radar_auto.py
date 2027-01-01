@@ -180,6 +180,10 @@ def _notify_once(store, send, key: str, today: date, text: str) -> None:
 
 
 def send_emails(store, send, today: date, sender=None, imap_factory=None, hold_loader=None, enforcement_check=None) -> str:
+    import bank_holidays
+    if bank_holidays.is_bank_holiday(today):   # not marked done, so the leads stay waiting
+        print("bank holiday, no sends", flush=True)
+        return "bank holiday, no sends"
     import followups
     import holds as holdlib
     import review
