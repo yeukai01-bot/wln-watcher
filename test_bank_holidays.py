@@ -93,4 +93,11 @@ assert msgs == ["Bank holiday: no radar emails are being sent today. Any that ar
 followups.plan = lambda store, today: planned.append(today) or []
 real_tick(st, msgs.append, at(tuesday, 8, 30), can_send=False)
 assert planned == [tuesday] and len(msgs) == 1
+
+# The early morning radar line says when the first emails really go.
+made = [{"code": "P1", "can_email": True}]
+note = radar_auto.morning_note(made, good_friday)
+assert "P1 go out by email automatically from your Gmail from the next working day at 9:30" in note and "this morning" not in note, note
+note = radar_auto.morning_note(made, tuesday)
+assert "from 9:30 this morning" in note and "next working day" not in note, note
 print("all bank holiday tests passed")

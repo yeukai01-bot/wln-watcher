@@ -110,12 +110,15 @@ def due(store, today: date, cap: int | None = DAILY_CAP) -> list[dict]:
     return out[:cap] if cap else out
 
 
-def morning_note(made: list[dict]) -> str:
+def morning_note(made: list[dict], today: date | None = None) -> str:
     """Line added to the morning radar message."""
     go = [p["code"] for p in made if p.get("can_email") and not p.get("sb_queued_at")]
     if not go:
         return ""
-    return (f"\n\nAutopilot: {', '.join(go)} go out by email automatically from your Gmail from 9:30 this morning (unless held), "
+    import bank_holidays
+    holiday = bank_holidays.is_bank_holiday(today or datetime.now(UK).date())
+    when = "from the next working day at 9:30, as today is a bank holiday" if holiday else "from 9:30 this morning"
+    return (f"\n\nAutopilot: {', '.join(go)} go out by email automatically from your Gmail {when} (unless held), "
             "then the follow-ups run on their own. Reply 'hold P2' to keep one back, or 'radar auto off' to stop.")
 
 
